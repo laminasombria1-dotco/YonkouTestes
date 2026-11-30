@@ -257,12 +257,21 @@ class Jogo {
     $('#btn-monstruario').addEventListener('click', () => this.abrirColecao('ver'));
     $('#saco').addEventListener('click', () => this.coletarTesouro()); // o ouro de Campeão (Reino e vilas)
     // Login: Entrar, Criar conta, contas deste aparelho (1 toque) e Trocar conta
-    $('#form-login').addEventListener('submit', (e) => { e.preventDefault(); this.loginComSenha(false); });
-    $('#btn-criar-conta').addEventListener('click', () => this.loginComSenha(true));
+    // O mesmo quadro serve para Entrar e para Criar conta (data-modo no formulário). A lógica de entrar/criar é a de sempre.
+    $('#form-login').addEventListener('submit', (e) => { e.preventDefault(); this.loginComSenha(this.modoLogin === 'criar'); });
+    $('#btn-criar-conta').addEventListener('click', () => this.trocarModoLogin('criar'));
+    $('#btn-voltar-login').addEventListener('click', () => this.trocarModoLogin('entrar'));
+    $('#btn-olho').addEventListener('click', () => this.mostrarSenha($('#senha-login').type === 'password'));
+    $('#form-login').addEventListener('input', (e) => {
+      e.target.closest('.campo')?.classList.remove('erro');
+      if (e.target.id === 'nome-login') for (const el of document.querySelectorAll('#contas-aparelho .conta.sel')) el.classList.remove('sel'); // mudou o nome: já não é aquela conta
+    });
     $('#btn-sem-nuvem').addEventListener('click', () => this.entrarSemNuvem());
     $('#contas-aparelho').addEventListener('click', (e) => {
+      const senha = e.target.closest('[data-senha]');   // 🔑: só preenche o nome e vai para a senha
+      if (senha) { this.escolherConta(senha.dataset.senha); return; }
       const b = e.target.closest('[data-conta]');
-      if (b) this.entrarComUmToque(b.dataset.conta);
+      if (b) { this.escolherConta(b.dataset.conta, false); this.entrarComUmToque(b.dataset.conta); }
     });
     $('#btn-trocar-conta').addEventListener('click', () => this.trocarConta());
     // com o teclado aberto (celular deitado), o quadro do login sobe para o campo ficar à vista
@@ -1235,12 +1244,20 @@ class Jogo {
     $('#tela-login').classList.remove('digitando');
     const contas = lerContas();
     const ordem = [...contas.lista].sort((a, b) => (b.id === contas.ultima) - (a.id === contas.ultima) || b.visto - a.visto);
-    $('#contas-aparelho').innerHTML = ordem.length ? '<small>Já entraram neste aparelho (1 toque)</small>' + ordem.map((c) => {
+    // cada conta é um cartão: toque no cartão = entra (1 toque); toque na chave = só preenche o nome e pede a senha
+    const chave = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>';
+    $('#contas-aparelho').innerHTML = ordem.length ? '<small>Já entraram neste aparelho (toque para entrar)</small><div class="contas-lista">' + ordem.map((c) => {
       const cor = ['#ff7a3d', '#4fc3ff', '#5fe08a', '#c79bff', '#ffd23f'][c.nome.length % 5];
-      const resumo = (c.resumo ? c.resumo + ' · ' : '') + (c.tipo === 'local' ? 'só neste aparelho' : '☁ nuvem');
-      return `<button type="button" class="conta ${c.id === contas.ultima ? 'ultima' : ''}" data-conta="${escHtml(c.id)}" style="--cor:${cor}">
-        <span class="av">${escHtml(c.nome[0].toUpperCase())}</span><span class="txt"><b>${escHtml(c.nome)}</b><small>${escHtml(resumo)}</small></span></button>`;
-    }).join('') : '';
+      const resumo = c.resumo || (c.tipo === 'local' ? 'Só neste aparelho' : 'Conta na nuvem');
+      const onde = c.tipo === 'local' ? '<em title="Só neste aparelho">📱</em>' : '<em title="Salvo na nuvem">☁</em>';
+      return `<div class="conta ${c.id === contas.ultima ? 'ultima' : ''}" data-id="${escHtml(c.id)}" style="--cor:${cor}">
+        <button type="button" class="conta-main" data-conta="${escHtml(c.id)}"><span class="av">${escHtml(c.nome[0].toUpperCase())}</span><span class="txt"><b>${escHtml(c.nome)}${onde}</b><small>${escHtml(resumo)}</small></span></button>
+        <button type="button" class="conta-senha" data-senha="${escHtml(c.id)}" aria-label="Entrar com a senha de ${escHtml(c.nome)}" title="Entrar com a senha">${chave}</button></div>`;
+    }).join('') + '</div>' : '';
+    this.trocarModoLogin('entrar', false);
+    this.mostrarSenha(false);
+    $('#confirma-login').value = '';
+    $('#tela-login').classList.toggle('leve', !!(navigator.deviceMemory && navigator.deviceMemory <= 3) || (navigator.hardwareConcurrency || 8) <= 4); // aparelho fraco: menos efeitos
     $('#btn-sem-nuvem').hidden = true;
     this.mensagemLogin(mensagem);
     this.ocupado(false);
@@ -1253,9 +1270,42 @@ class Jogo {
     el.classList.toggle('erro', erro);
   }
 
-  ocupado(sim) {
+  // quem = 'enviar' (botão Entrar/Criar conta mostra o carregando) ou 'conta' (um cartão do aparelho)
+  ocupado(sim, quem = 'enviar') {
     for (const el of document.querySelectorAll('#tela-login button, #tela-login input')) el.disabled = sim;
+    $('#form-login').dataset.quem = quem;
     $('#form-login').classList.toggle('esperando', sim);
+  }
+
+  // Entrar <-> Criar conta (só muda o que aparece; as contas e a nuvem não mudam)
+  trocarModoLogin(modo, limpar = true) {
+    this.modoLogin = modo;
+    $('#form-login').dataset.modo = modo;
+    $('#senha-login').autocomplete = modo === 'criar' ? 'new-password' : 'current-password';
+    $('#senha-login').placeholder = modo === 'criar' ? 'Sua senha' : 'Digite sua senha';
+    if (limpar) { this.mensagemLogin(''); this.marcarCampo(null); $('#confirma-login').value = ''; document.activeElement?.blur?.(); }
+  }
+
+  mostrarSenha(ver) {
+    for (const id of ['#senha-login', '#confirma-login']) $(id).type = ver ? 'text' : 'password';
+    $('#btn-olho').classList.toggle('ativo', ver);
+    $('#btn-olho').setAttribute('aria-pressed', String(ver));
+    $('#btn-olho').setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
+  }
+
+  // destaca o campo com problema (nome | senha | confirma); null limpa tudo
+  marcarCampo(qual) {
+    for (const el of document.querySelectorAll('#form-login .campo')) el.classList.remove('erro');
+    if (qual) { const c = document.querySelector(`#form-login .campo[data-campo="${qual}"]`); c?.classList.remove('erro'); void c?.offsetWidth; c?.classList.add('erro'); $(`#${qual}-login`)?.focus(); }
+  }
+
+  // marca o cartão escolhido e põe o nome no campo; com foco=true já vai para a senha
+  escolherConta(id, foco = true) {
+    const c = lerContas().lista.find((x) => x.id === id);
+    if (!c) return;
+    for (const el of document.querySelectorAll('#contas-aparelho .conta')) el.classList.toggle('sel', el.dataset.id === id);
+    $('#nome-login').value = c.nome;
+    if (foco) { this.mensagemLogin(`Digite a senha de ${c.nome}.`, false); $('#senha-login').focus(); }
   }
 
   // Entrar (criar = false) ou Criar conta (criar = true) com nome e senha
@@ -1269,13 +1319,15 @@ class Jogo {
       return;
     }
     const problema = problemaNome(nome);
-    if (problema) { this.mensagemLogin(problema); $('#nome-login').focus(); return; }
-    if (senha.length < SENHA_MIN) { this.mensagemLogin(`A senha precisa ter pelo menos ${SENHA_MIN} letras ou números.`); $('#senha-login').focus(); return; }
+    if (problema) { this.mensagemLogin(problema); this.marcarCampo('nome'); return; }
+    if (senha.length < SENHA_MIN) { this.mensagemLogin(`A senha precisa ter pelo menos ${SENHA_MIN} letras ou números.`); this.marcarCampo('senha'); return; }
+    if (criar && senha !== $('#confirma-login').value) { this.mensagemLogin('As duas senhas não são iguais. Digite de novo.'); this.marcarCampo('confirma'); return; }
+    this.marcarCampo(null);
     this.ocupado(true);
     this.mensagemLogin(criar ? 'Criando a conta...' : 'Entrando...', false);
     try {
       const sessao = criar ? await criarConta(nome, senha) : await entrar(nome, senha);
-      $('#senha-login').value = '';
+      $('#senha-login').value = ''; $('#confirma-login').value = '';
       await this.entrarNuvem(nome, sessao, criar);
     } catch (e) {
       this.ocupado(false);
@@ -1301,7 +1353,7 @@ class Jogo {
     const c = lerContas().lista.find((x) => x.id === id);
     if (!c) return;
     if (c.tipo === 'local') { await this.entrarConta({ id: c.id, nome: c.nome, tipo: 'local' }); return; }
-    this.ocupado(true);
+    this.ocupado(true, 'conta');
     this.mensagemLogin('Entrando...', false);
     try {
       const sessao = await renovar(c.refresh);
