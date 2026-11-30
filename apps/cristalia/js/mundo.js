@@ -1191,5 +1191,38 @@ export class Mundo {
       animarModelo(m.modelo, t, false);
     }
     this.cristalFonte.rotation.y = t;
+    if (this.heroiOn) this.heroiDoLogin(t, c);
+  }
+
+  // Tela de login: o personagem e o parceiro (os mesmos do jogo) de costas, no canto de baixo, olhando o castelo.
+  // Ficam sempre na frente da câmera que gira; só 2 modelos, nada novo para carregar.
+  heroiLogin(sim) {
+    this.heroiOn = sim;
+    if (sim) return;
+    this.jogador?.scale.setScalar(1);
+    if (this.petLogin) this.petLogin.visible = false;
+  }
+
+  heroiDoLogin(t, c) {
+    const cam = this.camera, larga = cam.aspect >= 1.2;
+    this.jogador.visible = larga;
+    if (!this.petLogin) { this.petLogin = criarModelo('gotinho'); this.cena.add(this.petLogin); }
+    this.petLogin.visible = larga;
+    if (!larga) return;
+    let fx = c.x - cam.position.x, fz = c.z - cam.position.z;
+    const n = Math.hypot(fx, fz); fx /= n; fz /= n;
+    const rx = -fz, rz = fx;                       // para a direita da câmera
+    const D = 34, tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    const lado = -0.52 * tanV * cam.aspect * Math.hypot(D, 30); // fica à esquerda, onde o painel não está
+    const ponha = (obj, dl, dd, esc, ang) => {
+      const x = cam.position.x + fx * (D + dd) + rx * (lado + dl), z = cam.position.z + fz * (D + dd) + rz * (lado + dl);
+      obj.position.set(x, alturaEm(x, z), z);
+      obj.rotation.y = ang; obj.scale.setScalar(esc);
+    };
+    const ang = Math.atan2(fx, fz);
+    ponha(this.jogador, 0, 0, 8.5, ang + 0.25);
+    ponha(this.petLogin, 9, 2, 5.2, ang - 0.35);
+    animarModelo(this.jogador, t, false);
+    animarModelo(this.petLogin, t, false);
   }
 }

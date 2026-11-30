@@ -190,6 +190,7 @@ class Jogo {
     this.modo = nome;
     this.atualizarSaco(true); // o saquinho do ouro só aparece no mapa
     $('#tela-login').hidden = nome !== 'login';
+    this.mundo?.heroiLogin(nome === 'login'); // o herói e o parceiro aparecem no fundo só no login
     $('#tela-titulo').hidden = nome !== 'titulo';
     $('#tela-colecao').hidden = nome !== 'colecao';
     $('#tela-personagem').hidden = nome !== 'personagem';
@@ -1246,12 +1247,13 @@ class Jogo {
     const ordem = [...contas.lista].sort((a, b) => (b.id === contas.ultima) - (a.id === contas.ultima) || b.visto - a.visto);
     // cada conta é um cartão: toque no cartão = entra (1 toque); toque na chave = só preenche o nome e pede a senha
     const chave = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>';
-    $('#contas-aparelho').innerHTML = ordem.length ? '<small>Já entraram neste aparelho (toque para entrar)</small><div class="contas-lista">' + ordem.map((c) => {
+    const nuvemIc = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8.6 4.7 4.7 0 0 1 17.5 18z"/></svg>';
+    $('#contas-aparelho').innerHTML = ordem.length ? `<div class="contas-cab">${nuvemIc}Contas neste aparelho</div><div class="contas-lista">` + ordem.map((c) => {
       const cor = ['#ff7a3d', '#4fc3ff', '#5fe08a', '#c79bff', '#ffd23f'][c.nome.length % 5];
-      const resumo = c.resumo || (c.tipo === 'local' ? 'Só neste aparelho' : 'Conta na nuvem');
-      const onde = c.tipo === 'local' ? '<em title="Só neste aparelho">📱</em>' : '<em title="Salvo na nuvem">☁</em>';
+      const onde = c.tipo === 'local' ? '📱 Só neste aparelho' : '☁ Nuvem';
+      const resumo = (c.resumo ? c.resumo + ' · ' : '') + onde;
       return `<div class="conta ${c.id === contas.ultima ? 'ultima' : ''}" data-id="${escHtml(c.id)}" style="--cor:${cor}">
-        <button type="button" class="conta-main" data-conta="${escHtml(c.id)}"><span class="av">${escHtml(c.nome[0].toUpperCase())}</span><span class="txt"><b>${escHtml(c.nome)}${onde}</b><small>${escHtml(resumo)}</small></span></button>
+        <button type="button" class="conta-main" data-conta="${escHtml(c.id)}"><span class="av">${escHtml(c.nome[0].toUpperCase())}</span><span class="txt"><b>${escHtml(c.nome)}</b><small>${escHtml(resumo)}</small></span><svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <button type="button" class="conta-senha" data-senha="${escHtml(c.id)}" aria-label="Entrar com a senha de ${escHtml(c.nome)}" title="Entrar com a senha">${chave}</button></div>`;
     }).join('') + '</div>' : '';
     this.trocarModoLogin('entrar', false);
