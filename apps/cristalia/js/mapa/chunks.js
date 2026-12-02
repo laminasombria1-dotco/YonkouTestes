@@ -26,6 +26,7 @@ import { TRACADOS, REINO, S_LAGO, foraDungeons } from '../dungeon.js';
 import { GELO, naTrilhaGelo } from '../biomas/lugares.js';
 import { PAL_GELO, pinheiroNevado } from '../biomas/gelo.js';
 import { semIndice, UNI, materialDesbota, atualizarDesbota, materialFuro } from '../biomas/comum.js';
+import { variarChao, tintaDaFronteira, sombraDeContato, aoDoChao, aoVertical, tomDoObjeto } from './tons.js';
 import * as AR from '../biomas/arquipelago.js';
 import * as FL from '../biomas/floresta.js';
 import * as DS from '../biomas/deserto.js';
@@ -75,11 +76,20 @@ const MAT_CHAO = lambert({ vertexColors: true });
 // o gelo do Gelo (lagos e rios congelados): o ciano do guia
 const GELO_LAGO = ['#4a89aa', '#5596b6', '#3f7d9e', '#6aaac8', '#4a89aa'];
 const GELO_RIO = ['#5596b6', '#6aaac8', '#4a89aa', '#8fc4dc'];
-const MAT_AGUA = lambert({ color: '#4fc3f7', transparent: true, opacity: 0.82 });
-const MAT_AGUA_ARQ = lambert({ color: '#48d8d8', transparent: true, opacity: 0.55, emissive: '#0a4a5a', emissiveIntensity: 0.25 }); // o mar do Arquipélago: turquesa e transparente
+// A água tem a cor nos vértices (espuma na margem > rasa clara > funda escura: veja PAL_AGUA e criarLiquidos); a cor do material é só o fundo.
+const MAT_AGUA = lambert({ color: '#ffffff', vertexColors: true, transparent: true, opacity: 0.82 });
+const MAT_AGUA_ARQ = lambert({ color: '#ffffff', vertexColors: true, transparent: true, opacity: 0.55, emissive: '#0a4a5a', emissiveIntensity: 0.25 }); // o mar do Arquipélago: turquesa e transparente
 const MAT_ACIDO = lambert({ color: '#b8f060', emissive: '#8ce62e', emissiveIntensity: 0.85 }); // os lagos de ácido do Vulcânico
-const MAT_AGUA_OASIS = lambert({ color: '#3ab5a8', transparent: true, opacity: 0.85, emissive: '#0a3a36', emissiveIntensity: 0.35 }); // o oásis do Deserto: turquesa
-const MAT_AGUA_FLORESTA = lambert({ color: '#2b4652', transparent: true, opacity: 0.9, emissive: '#0a1a1e', emissiveIntensity: 0.3 }); // água escura de tanino
+const MAT_AGUA_OASIS = lambert({ color: '#ffffff', vertexColors: true, transparent: true, opacity: 0.85, emissive: '#0a3a36', emissiveIntensity: 0.35 }); // o oásis do Deserto: turquesa
+const MAT_AGUA_FLORESTA = lambert({ color: '#ffffff', vertexColors: true, transparent: true, opacity: 0.9, emissive: '#0a1a1e', emissiveIntensity: 0.3 }); // água escura de tanino
+// espuma (na margem), rasa e funda de cada água. Quanto mais fundo o chão debaixo, mais escura e azul
+const PAL_AGUA = {
+  agua: ['#dff8ff', '#7fe3f2', '#2f8fd0'],
+  floresta: ['#8fb5a8', '#3f6a70', '#1d3a46'],
+  oasis: ['#d8fff0', '#5fd8c0', '#1f8f9a'],
+  arq: ['#f0ffff', '#7ff0e0', '#1f9fc0'],
+};
+for (const k of Object.keys(PAL_AGUA)) PAL_AGUA[k] = PAL_AGUA[k].map((h) => new THREE.Color(h));
 const MAT_LAVA = lambert({ color: '#ff7a2a', emissive: '#ff4a10', emissiveIntensity: 0.85 });
 
 // ---------- cores ----------
@@ -112,7 +122,9 @@ const c3 = new THREE.Color();
 // pesosEm devolve sempre a mesma lista (reaproveitada): guardamos uma referência a ela
 const LISTA_PESOS = pesosEm(0, 0);
 const PESOS_ATUAIS = () => LISTA_PESOS;
+const passoSuave = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 const sorteio = (rng, lista) => lista[Math.floor(rng() * lista.length)];
+const IDS_PESOS = Array.from({ length: N_PESOS }, (_, i) => idDoPeso(i)); // o bioma de cada posição da lista de pesos
 
 export class Chunks {
   constructor(mundo, qualidade) {
@@ -269,10 +281,36 @@ export class Chunks {
     const pos = new Float32Array(nTri * 9), cor = new Float32Array(nTri * 9);
     const rng = aleatorio(semente3(SEMENTE, ch.cx * 7 + 3, ch.cz * 5 + 1));
     let o = 0;
+    // Fase 1 gráfica (tons.js): cada vértice do chão ganha uma variação de cor (manchas, regiões quentes e frias, grão fino) e
+    // fica mais escuro debaixo das árvores e em volta das pedras (a "oclusão assada": só cor, sem custo na hora de desenhar).
+    // Tudo depende só da posição e da semente: o mesmo mapa sai sempre igual. As saias (paredes de baixo) ficam de uma cor só.
+    const oclusores = [];
+    for (const r of ch.dados.recs) {
+      if ((r.p && ch.lod > 0) || (r.m !== 'base' && r.m !== 'base_d')) continue;
+      const e = Math.max(r.sx, r.sz);
+      if (r.t === 'tronco') oclusores.push({ x: r.x, z: r.z, r: 1.5 * e, f: 0.16 });
+      else if (r.t === 'copa') oclusores.push({ x: r.x, z: r.z, r: 1.15 * e, f: 0.12 });
+      else if (r.t === 'cone') oclusores.push({ x: r.x, z: r.z, r: e, f: 0.12 });
+      else if (r.t === 'pedra') oclusores.push({ x: r.x, z: r.z, r: 1.2 * e, f: 0.2 });
+      else if (r.t === 'cacto') oclusores.push({ x: r.x, z: r.z, r: 1.1 * e, f: 0.12 });
+    }
+    const sombras = new Map(); // o mesmo ponto do chão aparece em vários triângulos: calcula uma vez
+    const tinta = new THREE.Color(), cv = new THREE.Color();
+    let modular = true, kTinta = 0;
     const tri = (ax, ay, az, bx, by, bz, qx, qy, qz, hex) => {
       pos[o] = ax; pos[o + 1] = ay; pos[o + 2] = az; pos[o + 3] = bx; pos[o + 4] = by; pos[o + 5] = bz; pos[o + 6] = qx; pos[o + 7] = qy; pos[o + 8] = qz;
       c3.set(hex);
-      for (let k = 0; k < 3; k++) { cor[o + k * 3] = c3.r; cor[o + k * 3 + 1] = c3.g; cor[o + k * 3 + 2] = c3.b; }
+      for (let k = 0; k < 3; k++) {
+        if (!modular) { cor[o + k * 3] = c3.r; cor[o + k * 3 + 1] = c3.g; cor[o + k * 3 + 2] = c3.b; continue; }
+        const x = pos[o + k * 3], y = pos[o + k * 3 + 1], z = pos[o + k * 3 + 2];
+        cv.copy(c3);
+        if (kTinta > 0) cv.lerp(tinta, kTinta); // fronteira entre biomas: transição mais suave
+        variarChao(cv, x, y, z);
+        const chave = Math.round(x * 8) * 20011 + Math.round(z * 8);
+        let sh = sombras.get(chave);
+        if (sh === undefined) { sh = oclusores.length ? sombraDeContato(oclusores, x, z) : 1; sombras.set(chave, sh); }
+        cor[o + k * 3] = cv.r * sh; cor[o + k * 3 + 1] = cv.g * sh; cor[o + k * 3 + 2] = cv.b * sh;
+      }
       o += 9;
     };
     // cor de um triângulo (pelo centro dele e pela inclinação)
@@ -288,10 +326,12 @@ export class Chunks {
       const x0 = i * E, x1 = ip * E, z0 = j * E, z1 = jp * E;
       const h00 = h(i, j), h10 = h(ip, j), h01 = h(i, jp), h11 = h(ip, jp);
       pesosEm((x0 + x1) / 2, (z0 + z1) / 2); // o bioma do quadrado (os 2 triângulos usam o mesmo)
+      kTinta = tintaDaFronteira(LISTA_PESOS, IDS_PESOS, tinta);
       tri(x0, h00, z0, x0, h01, z1, x1, h10, z0, corTri(x0, h00, z0, x0, h01, z1, x1, h10, z0));
       tri(x1, h10, z0, x0, h01, z1, x1, h11, z1, corTri(x1, h10, z0, x0, h01, z1, x1, h11, z1));
     }
     // saias: paredes curtas para baixo em volta do chunk (tapam frestas entre chunks com detalhes diferentes)
+    modular = false;
     const corSaia = this.corDoChao((i0 + DIV / 2) * E, (j0 + DIV / 2) * E, h(i0 + DIV / 2, j0 + DIV / 2), 0.3, rng); // uma cor só (quase nunca aparece)
     const saia = (xa, za, ha, xb, zb, hb) => {
       const y = Math.min(ha, hb) - 3, hex = corSaia;
@@ -437,15 +477,23 @@ export class Chunks {
       if (bm === 'raio') continue;                                            // no Gelo os rios são congelados (o chão já é gelo)
       (bm === 'fogo' ? (naBaciaAcida(mx, mz) ? acido : lava) : bm === 'planta' ? aguaF : bm === 'terra' ? aguaO : bm === 'agua' ? aguaA : agua).push(i * E, j * E, ip * E, jp * E);
     }
-    const malha = (lista, mat, y) => {
+    const cw = new THREE.Color();
+    const malha = (lista, mat, y, pal) => {
       if (!lista.length) return;
       const pos = new Float32Array((lista.length / 4) * 18);
+      const cor = pal ? new Float32Array(pos.length) : null;
       for (let q = 0, o = 0; q < lista.length; q += 4, o += 18) {
         const [x0, z0, x1, z1] = lista.slice(q, q + 4);
         pos.set([x0, 0, z0, x0, 0, z1, x1, 0, z0, x1, 0, z0, x0, 0, z1, x1, 0, z1], o);
+        if (cor) for (let k = 0; k < 6; k++) { // cor pela profundidade do chão debaixo de cada ponta
+          const d = y - alturaEm(pos[o + k * 3], pos[o + k * 3 + 2]);
+          if (d < 0.45) cw.lerpColors(pal[0], pal[1], passoSuave(0.02, 0.45, d)); else cw.lerpColors(pal[1], pal[2], passoSuave(0.45, 2.4, d));
+          cor[o + k * 3] = cw.r; cor[o + k * 3 + 1] = cw.g; cor[o + k * 3 + 2] = cw.b;
+        }
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      if (cor) g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
       g.computeVertexNormals();
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mat);
@@ -456,11 +504,11 @@ export class Chunks {
       ch.liquidos.push(m);
       this.liquidos.push(m);
     };
-    malha(agua, MAT_AGUA, NIVEL_AGUA);
-    malha(aguaF, MAT_AGUA_FLORESTA, NIVEL_AGUA);
-    malha(aguaO, MAT_AGUA_OASIS, NIVEL_AGUA);
+    malha(agua, MAT_AGUA, NIVEL_AGUA, PAL_AGUA.agua);
+    malha(aguaF, MAT_AGUA_FLORESTA, NIVEL_AGUA, PAL_AGUA.floresta);
+    malha(aguaO, MAT_AGUA_OASIS, NIVEL_AGUA, PAL_AGUA.oasis);
     malha(acido, MAT_ACIDO, NIVEL_AGUA + 0.04);
-    malha(aguaA, MAT_AGUA_ARQ, NIVEL_AGUA);
+    malha(aguaA, MAT_AGUA_ARQ, NIVEL_AGUA, PAL_AGUA.arq);
     malha(lava, MAT_LAVA, NIVEL_AGUA + 0.04);
   }
 
@@ -504,6 +552,15 @@ export class Chunks {
         }
         // árvores grandes e peças altas: podem ficar transparentes (a copa conta do chão até o topo)
         const chao = alturaEm(r.x, r.z);
+        // Fase 1 gráfica (tons.js): cada árvore/pedra tem um tom um pouco diferente (por região), e o pé do objeto e a parte de baixo
+        // de cada peça ficam mais escuros (oclusão assada: só cor nos vértices). Peças que brilham (cristais, lava, âmbar...) ficam como são.
+        if (m === 'base' || m === 'base_d') {
+          const ton = tomDoObjeto(r.x, r.z, r.t === 'pedra' ? 0.6 : 1), alt = Math.max(0.001, y1 - y0);
+          for (let k = o0; k < o; k++) {
+            const yv = pos[k * 3 + 1], f = ton.m * aoVertical((yv - y0) / alt) * aoDoChao(yv - chao);
+            cor[k * 3] = Math.min(1, cor[k * 3] * f * (1 + ton.q)); cor[k * 3 + 1] = Math.min(1, cor[k * 3 + 1] * f * (1 + ton.q * 0.25)); cor[k * 3 + 2] = Math.min(1, cor[k * 3 + 2] * f * (1 - ton.q));
+          }
+        }
         furo.fill(y1 - Math.min(y0, chao) >= 4 && y1 - y0 >= 1.2 ? 1 : 0, o0, o); // (4 m: só árvores grandes e peças altas)
       }
       const g = new THREE.BufferGeometry();

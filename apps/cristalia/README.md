@@ -721,6 +721,21 @@ O chão não muda (as ilhas, a água rasa e os canais são os da semente); mudam
 - **Peso:** de 5 a 17 desenhos a mais por quadro (era o bioma mais leve; o pior é a gruta, ~94 no Médio).
 - **Código:** `js/biomas/arquipelago.js` (`BiomaArquipelago` e as peças comuns), os lugares em `ARQ` (`js/biomas/lugares.js`), a gruta em `js/masmorras/gruta-mares.js`, o chão nos chunks (`corDoArquipelago`) e o céu no `js/biomas/clima.js`.
 
+## Gráficos: Fase 1 (céu, cores e oclusão assada)
+
+A primeira evolução visual do mundo 3D, **sem mexer na forma do mapa** (a geração procedural é a mesma: as posições de todos os triângulos são idênticas às de antes) e sem custo novo por quadro:
+
+- **Céu em gradiente** (`criarCeu` e `pintarCeu` no `js/mundo.js`): um domo pequeno (~130 vértices, 1 desenho) que segue a câmera e é desenhado antes de tudo, sem teste de profundidade. O **horizonte tem sempre a cor da névoa** (`cena.background`), então o chão some no céu sem emenda e os climas de cada bioma (`clima.js`: cinzas, Khamsin, chuva) continuam valendo; o alto fica mais escuro e saturado. A cor só vai para a placa de vídeo quando muda.
+- **Sol e lua** (2 sprites com brilho somado, 1 desenho cada): o sol nasce em h = 0,97 e se põe em h = 0,47 (no meio do amanhecer e do entardecer do ciclo de sempre); a lua faz o caminho oposto. Somem abaixo do horizonte e no mau tempo. **Dentro de uma masmorra o domo, o sol e a lua somem** (vale a cor da própria masmorra).
+- **Pôr do sol e amanhecer:** o horizonte e a névoa ganham um tom quente (`PONENTE`); a mistura dia/noite agora é feita em sRGB (o meio do caminho não fica cinza).
+- **Luz:** a direção da luz mistura a de sempre com a do sol (de dia) ou da lua (de noite), então as faces mudam de sombra ao longo do dia (`mexerSol`). De dia, um pouco menos luz do céu e mais do sol (mais contraste). Os valores do ciclo estão em `atualizarCeu`.
+- **Tone mapping `NeutralToneMapping`** (`main.js`): segura o branco estourado (neve, paredes claras) **sem mudar as cores**. Foi testado contra `ACESFilmic` (muda a paleta: deserto mais vermelho, grama amarelada) e `AgX` (desbota tudo); o sol, a lua e o céu ficam de fora (`toneMapped: false`).
+- **Cores do chão** (`js/mapa/tons.js`, usado em `criarChao`): cada vértice ganha manchas de ~15 m, regiões mais quentes ou frias, grão fino e um gradiente com a altura; na **fronteira entre biomas** a cor é puxada para a média dos vizinhos (transição mais suave). Tudo depende só da posição e da **semente do mapa**: o mesmo mapa sai sempre igual.
+- **Oclusão de ambiente assada** (só cor nos vértices, nada em tempo real): o **chão fica mais escuro debaixo das árvores e em volta de pedras e cactos** (`sombraDeContato`); o **pé das árvores e das pedras** e a parte de baixo de cada peça ficam mais escuros, e cada grupo de árvores tem um tom um pouco diferente (`criarObjetos`); o **pé das paredes e dos beirais das construções** do Reino e das vilas também (`assar`, `reino.js`). Peças que brilham (cristais, lava, âmbar) não escurecem.
+- **Água com profundidade** (`PAL_AGUA`, `criarLiquidos`): espuma clara na margem, rasa clara e funda escura, por vértice, em cada tipo de água (lagos, Floresta, oásis, Arquipélago).
+- **Peso:** +3 desenhos (céu, sol, lua), +2 programas de shader e ~230 triângulos; o custo de montar cada chunk não mudou (~2 ms).
+- **Regras para mexer:** cor nova do chão ou de objeto deve ser **só função da posição e da semente** (nada de `Math.random()`); não troque o número de sorteios do `rng` do chunk (muda o mapa).
+
 ## Mapa procedural
 
 O mapa é **gerado por uma semente** (seed): um número que decide tudo (onde fica cada bioma, o relevo, os rios, os lagos, as árvores). A mesma semente sempre dá o mesmo mapa. **Todos os jogadores usam a mesma semente**: o mundo é um só para todos. O código fica em `js/mapa/`.
@@ -1219,6 +1234,7 @@ Um golpe forte contra o alvo dá **1,5×** de dano; um golpe fraco, **0,6×**.
 | `js/biomas/vulcao.js` | O Vulcânico (Caldeira de Ignis-Vael): a Forja Primordial, o Monte Vael, a Bacia do Vitriol, as cinzas, a Chuva de Cinzas e as peças comuns |
 | `js/biomas/arquipelago.js` | O Arquipélago (Marés de Safira): a Enseada dos Bangalôs, a Ilha da Cachoeira, o arco, o farol, o naufrágio, o atol, os veleiros, o plâncton, a chuva com arco-íris e as peças comuns |
 | `js/biomas/clima.js` | A cor do céu, da névoa e da luz de cada bioma |
+| `js/mapa/tons.js` | Variação de cor e oclusão assada do chão e dos objetos (Fase 1 gráfica) |
 | `js/dungeons/dungeons.js` | As dungeons (passo 5): as entradas no mapa, o cristal flutuante, descobrir, entrar, os grupos, o portão do Rei, o Rei, o reset de 2 horas e o jogo salvo (`estado.dungeons`) |
 | `js/dungeons/lista.js` | Os números das dungeons (vagas, reset, prêmio) e as variações de cada bioma |
 | `js/dungeons/lugares.js` | Os 6 lugares possíveis das dungeons em cada bioma. Só matemática, guardada no aparelho |

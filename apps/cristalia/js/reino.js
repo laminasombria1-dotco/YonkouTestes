@@ -19,6 +19,7 @@ import { ESTRADAS, RAIO_REINO, aleatorio } from './mapa/gerador.js';
 import { materialFuro } from './biomas/comum.js';
 import { ESPECIES, criarMonstro, formaPorNivel, especieDaEscolha } from './dados.js';
 
+import { aoDoChao } from './mapa/tons.js';
 // ---------- medidas do Reino (locais) ----------
 export const FONTE_REINO = { x: 0, z: 15 };          // a fonte de cura, na praça
 export const NASCER_REINO = { x: 0, z: 21 };         // onde o jogador aparece (de frente para o castelo)
@@ -145,16 +146,29 @@ export function assar(rascunho, cena) {
       g.computeBoundingBox();
       // pode ficar transparente quando tampa o jogador? só o que é alto (casas, muralha, castelo, arena, árvores)
       const bb = g.boundingBox, alta = bb.max.y - chao >= 2.2 && bb.max.y - bb.min.y >= 0.8 ? 1 : 0;
-      return [g, m.userData.cor, alta];
+      return [g, m.userData.cor, alta, bb.max.y - bb.min.y >= 0.8]; // (grosso: peças finas, como o piso, não escurecem)
     });
     const pos = new Float32Array(total * 3), cores = new Float32Array(total * 3), furo = new Float32Array(total);
     let o = 0;
-    for (const [g, cor, alta] of partes) {
+    for (const [g, cor, alta, grosso] of partes) {
       c.set(cor);
       const a = g.attributes.position.array;
       pos.set(a, o * 3);
       furo.fill(alta, o, o + a.length / 3);
       for (let k = 0; k < a.length / 3; k++) { cores[(o + k) * 3] = c.r; cores[(o + k) * 3 + 1] = c.g; cores[(o + k) * 3 + 2] = c.b; }
+      // Fase 1 gráfica: oclusão assada. O pé das paredes e das peças grossas fica mais escuro (perto do chão) e o que olha para baixo
+      // (beirais, tetos de arco) também. Só cor nos vértices: nada pesa na hora de desenhar. Luzes acesas (brilho) ficam como são.
+      if (grosso && tipo !== 'brilho') {
+        for (let k = 0; k < a.length / 3; k += 3) {
+          const ux = a[(k + 1) * 3] - a[k * 3], uz = a[(k + 1) * 3 + 2] - a[k * 3 + 2], uy = a[(k + 1) * 3 + 1] - a[k * 3 + 1];
+          const vx = a[(k + 2) * 3] - a[k * 3], vz = a[(k + 2) * 3 + 2] - a[k * 3 + 2], vy = a[(k + 2) * 3 + 1] - a[k * 3 + 1];
+          const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, baixo = ny / (Math.hypot(nx, ny, nz) || 1) < -0.6 ? 0.82 : 1;
+          for (let d = 0; d < 3; d++) {
+            const f = aoDoChao(a[(k + d) * 3 + 1] - chao) * baixo, i3 = (o + k + d) * 3;
+            cores[i3] *= f; cores[i3 + 1] *= f; cores[i3 + 2] *= f;
+          }
+        }
+      }
       o += a.length / 3;
       g.dispose();
     }

@@ -20,7 +20,7 @@ import { BiomaFloresta } from './biomas/floresta.js';
 import { BiomaDeserto } from './biomas/deserto.js';
 import { BiomaVulcao } from './biomas/vulcao.js';
 import { BiomaArquipelago } from './biomas/arquipelago.js';
-import { ClimaBiomas } from './biomas/clima.js';
+import { ClimaBiomas, misturar } from './biomas/clima.js';
 import { Reino, FONTE_REINO, NASCER_REINO, ARENA_REINO, CASA_REINO, nivelRevanche } from './reino.js';
 import { JardimMundo, passarFome } from './jardim.js';
 import { RAIO_MUNDO, NIVEL_AGUA, SEMENTE, LAGOA, RESERVAS, SEGREDOS, ESTRADA, RAIO_REINO, ANEL_TRANQUILO, aleatorio, biomaEm, lagoEm, geloEm, naEstradaReal } from './mapa/gerador.js';
@@ -88,6 +88,13 @@ export const DURACAO_DIA = 240; // segundos para um ciclo completo (metade dia, 
 const CEU_DIA = new THREE.Color('#9fd8ff'), CEU_NOITE = new THREE.Color('#1b2550');
 const HEMI_DIA = new THREE.Color('#d6f0ff'), HEMI_NOITE = new THREE.Color('#8f9fe0');
 const SOL_DIA = new THREE.Color('#fff1d6'), SOL_NOITE = new THREE.Color('#a8b8ff');
+// Fase 1 gráfica: o céu (gradiente), o sol e a lua. O sol nasce em h = 0,97 e se põe em h = 0,47 (no meio do amanhecer e do entardecer).
+const PONENTE = new THREE.Color('#ff8a52'), ROXO_CEU = new THREE.Color('#3a3f8f');
+const SOL_BRANCO = new THREE.Color('#fff6d0'), SOL_LARANJA = new THREE.Color('#ff9440'), LUA_COR = new THREE.Color('#dfe8ff');
+const LUZ_FIXA = new THREE.Vector3(0.48, 0.8, 0.32).normalize(); // a direção da luz de sempre (o meio-dia)
+const ELEV_SOL = 0.95, AZ_SOL = Math.atan2(LUZ_FIXA.z, LUZ_FIXA.x); // o sol sobe até ~54° (como a luz de sempre)
+const R_CEU = 60; // o domo segue a câmera e é desenhado sem teste de profundidade: o tamanho dele não importa
+const _hsl = {}, _dir = new THREE.Vector3(), _luz = new THREE.Vector3();
 // A fonte de cura fica na praça do castelo, no Reino (o novo centro do jogo)
 export const FONTE = REINO.paraMundo(FONTE_REINO.x, FONTE_REINO.z);
 export const NASCER = REINO.paraMundo(NASCER_REINO.x, NASCER_REINO.z);
@@ -146,6 +153,7 @@ export class Mundo {
     this.clima = new ClimaBiomas(this); // a cor do céu e da luz de cada bioma
     this.criarMontanhas();
     this.criarEstrelas();
+    this.criarCeu();
 
     this.pos = new THREE.Vector3(NASCER.x, 0, NASCER.z);
     this.ang = ANG_NASCER;
@@ -350,6 +358,88 @@ export class Mundo {
     }
   }
 
+  // ---------- céu: gradiente, sol e lua (Fase 1 gráfica) ----------
+  // Um domo pequeno que segue a câmera e é desenhado ANTES de tudo, sem teste de profundidade (o chão e as montanhas cobrem o que
+  // for preciso). O horizonte tem sempre a cor da névoa (cena.background), então o chão some no céu sem emenda; o alto vai ficando
+  // mais escuro e mais azul. São ~130 vértices com cor, 1 desenho; o sol e a lua são 2 sprites (1 desenho cada).
+  criarCeu() {
+    const ELEV = [-0.3, 0, 0.06, 0.15, 0.28, 0.46, 0.7, 1.0, Math.PI / 2], SEG = 14;
+    const pos = [], idx = [];
+    for (const e of ELEV) for (let k = 0; k <= SEG; k++) { const a = (k / SEG) * Math.PI * 2; pos.push(Math.cos(a) * Math.cos(e) * R_CEU, Math.sin(e) * R_CEU, Math.sin(a) * Math.cos(e) * R_CEU); }
+    for (let r = 0; r < ELEV.length - 1; r++) for (let k = 0; k < SEG; k++) { const a = r * (SEG + 1) + k, b = a + 1, c = a + SEG + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.length), 3));
+    g.setIndex(idx);
+    this.ceuElev = ELEV.map((e) => Math.sin(e)); this.ceuSeg = SEG;
+    this.ceu = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, depthTest: false, depthWrite: false, toneMapped: false }));
+    this.ceu.renderOrder = -100; this.ceu.frustumCulled = false;
+    this.ceuUltimo = new THREE.Vector3(-1, -1, -1);
+    // sol e lua: bolas de brilho (textura redonda desenhada uma vez); soma luz sobre o céu e o chão as cobre
+    const bola = (nucleo, halo) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      const cx = cv.getContext('2d'), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, '#fff'); gr.addColorStop(nucleo, '#fff'); gr.addColorStop(nucleo + 0.04, `rgba(255,255,255,${halo})`);
+      gr.addColorStop(0.6, `rgba(255,255,255,${halo * 0.3})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+    };
+    const astro = (tex, tam) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, transparent: false, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+      sp.scale.setScalar(tam); sp.renderOrder = -99; sp.frustumCulled = false; return sp;
+    };
+    this.sol3d = astro(bola(0.2, 0.5), 22);
+    this.lua3d = astro(bola(0.34, 0.2), 10);
+    this.dirSol = new THREE.Vector3(0, 1, 0);
+    this.cena.add(this.ceu, this.sol3d, this.lua3d);
+  }
+
+  // Chamado antes de desenhar o mundo (main.js): põe o céu em volta da câmera e pinta o gradiente
+  pintarCeu() {
+    const dentro = !!this.masmorras?.ativa; // dentro de uma masmorra o "céu" é o teto/a cor da própria masmorra
+    this.ceu.visible = this.sol3d.visible = this.lua3d.visible = !dentro;
+    if (dentro) return;
+    const cam = this.camera.position, f = this.fatorNoite, w = 4 * f * (1 - f);
+    this.ceu.position.copy(cam);
+    // horizonte = névoa; zênite = a mesma cor, mais escura e mais saturada (e puxada para o roxo no pôr do sol)
+    const H = this.cena.background;
+    H.getHSL(_hsl, THREE.SRGBColorSpace);
+    const zen = this.corZenite || (this.corZenite = new THREE.Color());
+    zen.setHSL(_hsl.h, Math.min(1, _hsl.s * THREE.MathUtils.lerp(1.2, 1, f) + 0.04), _hsl.l * THREE.MathUtils.lerp(0.78, 0.55, f), THREE.SRGBColorSpace);
+    if (w > 0.001) misturar(zen, ROXO_CEU, w * 0.6);
+    const u = this.ceuUltimo, soma = H.r + H.g + H.b, somaZ = zen.r + zen.g + zen.b;
+    if (Math.abs(u.x - soma) > 1e-4 || Math.abs(u.y - somaZ) > 1e-4) { // só manda para a placa de vídeo se a cor mudou
+      u.set(soma, somaZ, 0);
+      const cor = this.ceu.geometry.attributes.color.array, SEG = this.ceuSeg, tmp = this.tmpCeu || (this.tmpCeu = new THREE.Color());
+      this.ceuElev.forEach((el, r) => {
+        const k = el <= 0 ? 0 : Math.pow(THREE.MathUtils.smoothstep(el, 0, 0.9), 0.85);
+        tmp.copy(H).lerp(zen, k);
+        for (let j = 0; j <= SEG; j++) { const i = (r * (SEG + 1) + j) * 3; cor[i] = tmp.r; cor[i + 1] = tmp.g; cor[i + 2] = tmp.b; }
+      });
+      this.ceu.geometry.attributes.color.needsUpdate = true;
+    }
+    // sol e lua: ficam a R_CEU da câmera na direção certa; somem abaixo do horizonte e no mau tempo
+    const tempo = Math.max(this.vulcao?.forcaChuva || 0, this.arquipelago?.forcaChuva || 0, this.deserto?.forcaKhamsin || 0);
+    const d = this.dirSol, ys = d.y, yl = -d.y, claro = 1 - 0.9 * tempo;
+    this.sol3d.position.set(cam.x + d.x * 55, cam.y + d.y * 55, cam.z + d.z * 55);
+    this.sol3d.material.color.copy(SOL_LARANJA).lerp(SOL_BRANCO, THREE.MathUtils.smoothstep(ys, 0.05, 0.45)).multiplyScalar(THREE.MathUtils.smoothstep(ys, -0.06, 0.06) * claro);
+    this.lua3d.position.set(cam.x - d.x * 55, cam.y - d.y * 55, cam.z - d.z * 55);
+    this.lua3d.material.color.copy(LUA_COR).multiplyScalar(THREE.MathUtils.smoothstep(yl, -0.06, 0.1) * claro);
+  }
+
+  // Onde o sol está (pela hora) e para onde a luz do jogo aponta
+  mexerSol(h, f) {
+    const th = (h - 0.97) * Math.PI * 2, s = Math.sin(th), c = Math.cos(th), ce = Math.cos(ELEV_SOL), se = Math.sin(ELEV_SOL);
+    this.dirSol.set(-Math.sin(AZ_SOL) * c + Math.cos(AZ_SOL) * s * ce, s * se, Math.cos(AZ_SOL) * c + Math.sin(AZ_SOL) * s * ce);
+    // a luz mistura a direção de sempre com a do sol (de dia) ou da lua (de noite), sem nunca ficar rasante: dá vida às sombras de cada face
+    _luz.copy(LUZ_FIXA).multiplyScalar(0.6);
+    for (const [sinal, peso] of [[1, 1 - f], [-1, f]]) {
+      _dir.copy(this.dirSol).multiplyScalar(sinal); _dir.y = Math.max(_dir.y, 0.35); _dir.normalize();
+      _luz.addScaledVector(_dir, 0.4 * peso);
+    }
+    this.sol.position.copy(_luz.normalize().multiplyScalar(100));
+  }
+
   // ---------- dia e noite ----------
   atualizarCeu(dt) {
     this.hora = (this.hora + dt / DURACAO_DIA) % 1;
@@ -362,18 +452,22 @@ export class Mundo {
     else if (h < 0.94) f = 1;                // noite
     else f = 1 - suave(0.94, 1, h);          // amanhecer
     this.fatorNoite = f;
-    this.cena.background.lerpColors(CEU_DIA, CEU_NOITE, f);
+    this.cena.background.copy(CEU_DIA); misturar(this.cena.background, CEU_NOITE, f); // mistura como a gente vê (sRGB): o meio do caminho não fica cinza
     this.cena.fog.color.copy(this.cena.background);
     let brilhoExtra = 0;
     if (this.relampago > 0) { this.relampago -= dt; brilhoExtra = 2.2 * Math.max(0, this.relampago / 0.15); }
     this.hemi.color.lerpColors(HEMI_DIA, HEMI_NOITE, f);
-    this.hemi.intensity = THREE.MathUtils.lerp(1.7, 0.8, f) + brilhoExtra;
+    this.hemi.intensity = THREE.MathUtils.lerp(1.55, 0.8, f) + brilhoExtra; // (de dia: um pouco menos de luz do céu e mais do sol = mais contraste entre as faces)
     this.sol.color.lerpColors(SOL_DIA, SOL_NOITE, f);
-    this.sol.intensity = THREE.MathUtils.lerp(1.9, 0.55, f);
+    this.sol.intensity = THREE.MathUtils.lerp(2.15, 0.55, f);
     this.estrelas.material.opacity = f;
     this.cena.fog.near = this.nevoa * 0.55; // a névoa só começa depois da metade da visão (as dungeons fecham a névoa por cima disso)
     this.cena.fog.far = this.nevoa;
     this.clima?.aplicar(); // as cores de cada bioma (biomas/clima.js)
+    // entardecer e amanhecer: o horizonte (e a névoa, que tem a mesma cor) ganham um tom quente
+    const w = 4 * f * (1 - f);
+    if (w > 0.001) { misturar(this.cena.background, PONENTE, w * 0.5); this.cena.fog.color.copy(this.cena.background); }
+    this.mexerSol(h, f);
   }
 
   // ---------- monstros selvagens ----------

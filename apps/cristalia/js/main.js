@@ -118,6 +118,7 @@ class Jogo {
     this.palco = $('#palco');
     this.renderer = new THREE.WebGLRenderer({ antialias: window.devicePixelRatio < 2, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALIDADES[lerQualidade()].pixel)); // resolução pela qualidade gráfica
+    this.renderer.toneMapping = THREE.NeutralToneMapping; // Fase 1 gráfica: segura o branco estourado (neve, paredes) sem mexer nas cores (testado: ACES muda a paleta, AgX desbota)
     this.palco.appendChild(this.renderer.domElement);
     this.aspecto = 1;
     this.medir();
@@ -1550,6 +1551,7 @@ class Jogo {
     if (Math.abs(camera.aspect - this.aspecto) > 0.001 && (camera === this.mundo.camera || camera === this.batalha?.camera)) { camera.aspect = this.aspecto; camera.updateProjectionMatrix(); }
     if (this.modo === 'batalha' && this.batalha) { cena = this.batalha.cena; camera = this.batalha.camera; }
     if (this.modo === 'evolucao' && this.cenaEvo) { cena = this.cenaEvo.cena; camera = this.cenaEvo.camera; }
+    if (cena === this.mundo.cena) this.mundo.pintarCeu(); // o céu (gradiente, sol e lua) acompanha a câmera
     this.renderer.render(cena, camera);
     this.atualizarNumeros(camera, dt);
     this.gm?.quadro(dt);

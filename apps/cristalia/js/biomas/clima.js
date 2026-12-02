@@ -27,7 +27,7 @@ const CHAO_PADRAO = C('#5d7a3e'), KHAMSIN = C('#c8904a'), KHAMSIN_NOITE = C('#3a
 
 // Mistura duas cores como a gente vê (em sRGB): a mistura do Three.js é em cor linear e sai clara demais
 const ca = new THREE.Color(), cb = new THREE.Color();
-function misturar(cor, alvo, k) {
+export function misturar(cor, alvo, k) {
   ca.copy(cor).convertLinearToSRGB(); cb.copy(alvo).convertLinearToSRGB();
   ca.lerp(cb, k); cor.copy(ca.convertSRGBToLinear());
 }
