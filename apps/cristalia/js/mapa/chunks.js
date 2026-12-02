@@ -27,6 +27,7 @@ import { GELO, naTrilhaGelo } from '../biomas/lugares.js';
 import { PAL_GELO, pinheiroNevado } from '../biomas/gelo.js';
 import { semIndice, UNI, materialDesbota, atualizarDesbota, materialFuro } from '../biomas/comum.js';
 import { variarChao, tintaDaFronteira, sombraDeContato, aoDoChao, aoVertical, tomDoObjeto } from './tons.js';
+import { criarVegetacao, UNI_VEG } from './vegetacao.js';
 import * as AR from '../biomas/arquipelago.js';
 import * as FL from '../biomas/floresta.js';
 import * as DS from '../biomas/deserto.js';
@@ -137,12 +138,14 @@ export class Chunks {
     this.centro = null;
     this.liquidos = [];        // malhas de água e lava (para balançar)
     this.stats = { gerados: 0, apagados: 0, msMax: 0, msTotal: 0 };
+    this.vegetacao = true;     // a grama 3D (o GM e os testes podem desligar para comparar)
     this.definirQualidade(qualidade);
   }
 
   definirQualidade(q) {
     this.nomeQ = QUALIDADES[q] ? q : 'medio';
     this.q = QUALIDADES[this.nomeQ];
+    if (this.q.vegetacao) UNI_VEG.uFade.value.set(...this.q.vegetacao.fade);
     if (this.mapa.size) this.recarregar();
   }
   // Apaga tudo e cria de novo (ao trocar a qualidade)
@@ -240,9 +243,14 @@ export class Chunks {
     }
     this.limpar(ch);
     ch.lod = lod;
+    ch.nTufos = 0;
     this.criarChao(ch);
     this.criarLiquidos(ch);
     this.criarObjetos(ch);
+    if (ch.lod === 0 && this.vegetacao) { // Fase 2 gráfica: grama, flores e arbustos (só no detalhe total)
+      const v = criarVegetacao(ch, this.q.vegetacao, this.oclusoresDo(ch), this.m);
+      if (v) { this.adicionar(ch, v); ch.nTufos = v.userData.tufos; }
+    }
     const ms = performance.now() - t0;
     this.stats.gerados++;
     this.stats.msTotal += ms;
@@ -284,16 +292,7 @@ export class Chunks {
     // Fase 1 gráfica (tons.js): cada vértice do chão ganha uma variação de cor (manchas, regiões quentes e frias, grão fino) e
     // fica mais escuro debaixo das árvores e em volta das pedras (a "oclusão assada": só cor, sem custo na hora de desenhar).
     // Tudo depende só da posição e da semente: o mesmo mapa sai sempre igual. As saias (paredes de baixo) ficam de uma cor só.
-    const oclusores = [];
-    for (const r of ch.dados.recs) {
-      if ((r.p && ch.lod > 0) || (r.m !== 'base' && r.m !== 'base_d')) continue;
-      const e = Math.max(r.sx, r.sz);
-      if (r.t === 'tronco') oclusores.push({ x: r.x, z: r.z, r: 1.5 * e, f: 0.16 });
-      else if (r.t === 'copa') oclusores.push({ x: r.x, z: r.z, r: 1.15 * e, f: 0.12 });
-      else if (r.t === 'cone') oclusores.push({ x: r.x, z: r.z, r: e, f: 0.12 });
-      else if (r.t === 'pedra') oclusores.push({ x: r.x, z: r.z, r: 1.2 * e, f: 0.2 });
-      else if (r.t === 'cacto') oclusores.push({ x: r.x, z: r.z, r: 1.1 * e, f: 0.12 });
-    }
+    const oclusores = this.oclusoresDo(ch);
     const sombras = new Map(); // o mesmo ponto do chão aparece em vários triângulos: calcula uma vez
     const tinta = new THREE.Color(), cv = new THREE.Color();
     let modular = true, kTinta = 0;
@@ -351,6 +350,21 @@ export class Chunks {
     g.computeVertexNormals();
     g.computeBoundingSphere();
     this.adicionar(ch, new THREE.Mesh(g, MAT_CHAO));
+  }
+
+  // As árvores, pedras e cactos do chunk que fazem sombra de contato no chão (e na vegetação)
+  oclusoresDo(ch) {
+    const oclusores = [];
+    for (const r of ch.dados.recs) {
+      if ((r.p && ch.lod > 0) || (r.m !== 'base' && r.m !== 'base_d')) continue;
+      const e = Math.max(r.sx, r.sz);
+      if (r.t === 'tronco') oclusores.push({ x: r.x, z: r.z, r: 1.5 * e, f: 0.16 });
+      else if (r.t === 'copa') oclusores.push({ x: r.x, z: r.z, r: 1.15 * e, f: 0.12 });
+      else if (r.t === 'cone') oclusores.push({ x: r.x, z: r.z, r: e, f: 0.12 });
+      else if (r.t === 'pedra') oclusores.push({ x: r.x, z: r.z, r: 1.2 * e, f: 0.2 });
+      else if (r.t === 'cacto') oclusores.push({ x: r.x, z: r.z, r: 1.1 * e, f: 0.12 });
+    }
+    return oclusores;
   }
 
   // jaCalculado: os pesos dos biomas deste ponto já foram calculados (pesosEm) logo antes
@@ -515,6 +529,8 @@ export class Chunks {
   // A água sobe e desce um pouquinho; a lava pulsa
   animar(t) {
     for (const m of this.liquidos) m.position.y = m.userData.y0 + Math.sin(t * 1.3) * 0.05;
+    UNI_VEG.uTempo.value = t; // o vento da vegetação (um número só para todos os chunks)
+    if (this.m.pos) UNI_VEG.uJog.value.set(this.m.pos.x, 0, this.m.pos.z);
     MAT_LAVA.emissiveIntensity = 0.75 + Math.sin(t * 2.2) * 0.15;
     MAT_J.lavaViva.emissiveIntensity = 0.8 + Math.sin(t * 2.6) * 0.2;
     if (this.m.camera) atualizarDesbota(this.m.camera, this.m.pos); // os coqueiros que tampam a câmera ficam transparentes
@@ -842,12 +858,13 @@ export class Chunks {
 
   // ---------- números (para o GM e os testes) ----------
   info() {
-    let malhas = 0, instancias = 0, tri = 0;
+    let malhas = 0, instancias = 0, tri = 0, tufos = 0;
     for (const ch of this.mapa.values()) {
       instancias += ch.nObjetos || 0;
+      tufos += ch.nTufos || 0;
       for (const m of ch.malhas) { malhas++; const g = m.geometry; tri += (g.index ? g.index.count : g.attributes.position.count) / 3; }
     }
-    return { chunks: this.mapa.size, fila: this.fila.length, malhas, instancias, triangulos: Math.round(tri), obstaculos: this.m.grade.total,
+    return { chunks: this.mapa.size, fila: this.fila.length, malhas, instancias, tufos, triangulos: Math.round(tri), obstaculos: this.m.grade.total,
       msMedio: this.stats.gerados ? +(this.stats.msTotal / this.stats.gerados).toFixed(2) : 0, msMax: +this.stats.msMax.toFixed(2),
       gerados: this.stats.gerados, apagados: this.stats.apagados, qualidade: this.nomeQ };
   }

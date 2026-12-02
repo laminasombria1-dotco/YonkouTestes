@@ -736,6 +736,28 @@ A primeira evolução visual do mundo 3D, **sem mexer na forma do mapa** (a gera
 - **Peso:** +3 desenhos (céu, sol, lua), +2 programas de shader e ~230 triângulos; o custo de montar cada chunk não mudou (~2 ms).
 - **Regras para mexer:** cor nova do chão ou de objeto deve ser **só função da posição e da semente** (nada de `Math.random()`); não troque o número de sorteios do `rng` do chunk (muda o mapa).
 
+## Gráficos: Fase 2 (vegetação 3D)
+
+Grama, capim alto, flores, arbustos e plantas pequenas, com vento. Tudo em `js/mapa/vegetacao.js` (o resto só tem pequenos ganchos em `chunks.js` e o bloco `vegetacao` de cada perfil em `config.js`). **Só visual**: não muda o relevo, os biomas, os objetos, a colisão nem a batalha.
+
+- **Uma malha por chunk.** Só os chunks de **detalhe total** (LOD 0) ganham vegetação: 1 desenho por chunk, com 1 material compartilhado (as peças são juntadas e a cor vai nos vértices, como nos objetos). A malha é apagada junto com o chunk (`limpar()` libera a geometria); chunk longe (LOD 1) não tem. Antes do fim do detalhe total, as pontas das plantas afundam no chão (no shader), então nada aparece nem some de repente.
+- **Determinística.** O mundo é uma grade de células de 0,8 m (índices do MUNDO, não do chunk). Cada célula sorteia tudo (posição, espécie, tamanho, cor) só a partir da **semente do mapa** e do índice dela. Por isso o mesmo lugar sai igual em qualquer ordem de carregamento, em qualquer sessão, e sem emenda na borda dos chunks. Nunca use `Math.random()` aí. Os pesos de bioma vêm de uma grade de 4 m (também do mundo) e são interpolados.
+- **Perfis** (`QUALIDADES[...].vegetacao` em `config.js`; a ordem "Fraco ⊂ Médio ⊂ Forte" vale: o mesmo tufo existe nos três):
+  | | Fraco | Médio | Forte |
+  |---|---|---|---|
+  | células com planta (máx.) | 45% | 80% | 100% |
+  | modelos | tufo, flor simples, planta seca | + capim alto, arbusto, planta de folhas | os mesmos, mais lâminas e pétalas |
+  | lâminas por tufo | 3 | 4–5 | 5–7 |
+  | vento | nenhum | ondas simples | ondas + rajadas |
+  | plantas somem entre | 14–26 m | 18–30 m | 34–56 m |
+  O "somem entre" tem que ser menor que a largura do detalhe total (32 m por chunk de `detalhe`).
+- **Onde NÃO nasce:** água e lama da margem, rios, lagos, lava (e 2,5 m em volta dela), ladeira (inclinação < 0,7), Reino, vilas e as zonas de `RESERVAS`, Estrada Real, as trilhas e áreas únicas de cada bioma (Gelo: acampamento, arco, fonte, trilha; Floresta: catedral, ponte, pântano; Deserto: caminho, pirâmide, oásis; Vulcão: trilha, forja, fenda, ácido; Arquipélago: enseada, vulcão da ilha, farol), os pisos de madeira do píer (`mundo.pisos`), as dungeons e os obstáculos, pedras e cactos do próprio chunk. Peça nova de um bioma que não tenha obstáculo cadastrado? Ponha o círculo dela em `ZONAS` (`vegetacao.js`).
+- **Por bioma** (`ESP` no `vegetacao.js`: espécies, pesos, alturas e cores): Floresta (grama musgo, pontas âmbar, capim alto, flores azuis/brancas, samambaias), Gelo (tufos congelados, arbustos verde-azulados, flores de gelo, só abaixo de 7–12 m de altura), Deserto (escasso e agrupado: tufos secos, palitos, agave), Vulcão (só pequenas ilhas de vegetação em chão seguro: tufos escuros com brasa na ponta, cardos), Arquipélago (mata tropical, capim de duna na praia). As cores usam `variarChao` e `sombraDeContato` da Fase 1: a grama acompanha as manchas do chão e escurece debaixo das árvores.
+- **Integração com o chão:** cada vértice da base de uma lâmina usa `alturaEm` no próprio ponto, 3 cm para dentro do chão (nada flutua, nada fica enterrado). A base de toda planta é mais escura (oclusão assada) e a luz usa uma normal quase para cima (a grama recebe a luz do chão). Não há sombra dinâmica.
+- **Vento** (`materialVegetacao`, `onBeforeCompile` do `MeshLambertMaterial`): só a ponta se mexe (poucos cm), com duas ondas de velocidades diferentes. Um `uniform` de tempo para todos os chunks (`UNI_VEG`, atualizado em `chunks.animar`). Fraco não tem a conta no shader.
+- **Para testar:** `__jogo.mundo.chunks.vegetacao = false; __jogo.mundo.chunks.recarregar()` desliga (para comparar). `chunks.info()` mostra `tufos` e `triangulos`. `listarVegetacao(ch, cfg, oclusores, mundo)` devolve as posições sem criar nada 3D.
+- **Medido** (Chromium com renderização por software; só serve para comparar chamadas de desenho e triângulos, **não é FPS de celular**; mesmas 6 cenas, `renderer.info`, contra a `main` anterior): Fraco +0,4 a +3,6 mil triângulos (+1 a +10%) e +3 a +6 desenhos; Médio +0,3 a +11,5 mil (+1 a +15%) e +1 a +6 desenhos; Forte +1,8 a +45 mil (+2 a +27%) e +5 a +13 desenhos (a Floresta é o pior caso). Montar a vegetação custa de ~1 ms (Fraco) a ~4 ms (Forte, chunk bem denso) a mais por chunk neste PC.
+
 ## Mapa procedural
 
 O mapa é **gerado por uma semente** (seed): um número que decide tudo (onde fica cada bioma, o relevo, os rios, os lagos, as árvores). A mesma semente sempre dá o mesmo mapa. **Todos os jogadores usam a mesma semente**: o mundo é um só para todos. O código fica em `js/mapa/`.
@@ -1235,6 +1257,7 @@ Um golpe forte contra o alvo dá **1,5×** de dano; um golpe fraco, **0,6×**.
 | `js/biomas/arquipelago.js` | O Arquipélago (Marés de Safira): a Enseada dos Bangalôs, a Ilha da Cachoeira, o arco, o farol, o naufrágio, o atol, os veleiros, o plâncton, a chuva com arco-íris e as peças comuns |
 | `js/biomas/clima.js` | A cor do céu, da névoa e da luz de cada bioma |
 | `js/mapa/tons.js` | Variação de cor e oclusão assada do chão e dos objetos (Fase 1 gráfica) |
+| `js/mapa/vegetacao.js` | Vegetação 3D por chunk: modelos, espécies por bioma, distribuição determinística e vento (Fase 2 gráfica) |
 | `js/dungeons/dungeons.js` | As dungeons (passo 5): as entradas no mapa, o cristal flutuante, descobrir, entrar, os grupos, o portão do Rei, o Rei, o reset de 2 horas e o jogo salvo (`estado.dungeons`) |
 | `js/dungeons/lista.js` | Os números das dungeons (vagas, reset, prêmio) e as variações de cada bioma |
 | `js/dungeons/lugares.js` | Os 6 lugares possíveis das dungeons em cada bioma. Só matemática, guardada no aparelho |
