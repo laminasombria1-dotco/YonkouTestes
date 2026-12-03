@@ -77,13 +77,14 @@ function buscar() {
     const esc = [];
     // o mais plano primeiro; depois, sempre o mais longe dos já escolhidos
     for (const c of cand) if (todos.every((t) => Math.hypot(t.x - c.x, t.z - c.z) > ESPACO)) { esc.push(c); break; }
-    while (esc.length && esc.length < POR_BIOMA) {
+    // se o bioma é apertado (o Arquipélago tem pouco chão seco), aceita lugares mais juntos até completar
+    for (const espaco of [ESPACO, 36, 28]) while (esc.length && esc.length < POR_BIOMA) {
       let m = null, md = 0;
       for (const c of cand) {
         const d = Math.min(...esc.map((e) => Math.hypot(e.x - c.x, e.z - c.z)), ...todos.map((t) => Math.hypot(t.x - c.x, t.z - c.z)));
         if (d > md) { md = d; m = c; }
       }
-      if (!m || md < ESPACO) break;
+      if (!m || md < espaco) break;
       esc.push(m);
     }
     todos.push(...esc);

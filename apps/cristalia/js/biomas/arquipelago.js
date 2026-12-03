@@ -13,7 +13,7 @@
 // As peças comuns (coqueiros, flores, corais...) saem nos chunks (as funções lá embaixo).
 // =============================================================
 import * as THREE from 'three';
-import { NIVEL_AGUA as NA, pesosEm } from '../mapa/gerador.js';
+import { NIVEL_AGUA as NA, pesosEm, pesoDe } from '../mapa/gerador.js';
 import { alturaEm } from '../mapa/altura.js';
 import { ARQ } from './lugares.js';
 import { Forno, pontos, juntar, rngDe, texturaBrilho } from './comum.js';
@@ -271,7 +271,7 @@ export class BiomaArquipelago {
   atualizar(dt, t, pausado) {
     const m = this.m, px = m.pos.x, pz = m.pos.z, dentro = !m.masmorras?.ativa;
     this.grupo.visible = dentro;
-    const pa = dentro ? pesosEm(px, pz)[4] : 0; // 4 = 'agua' (o Arquipélago) na lista dos biomas
+    const pa = dentro ? pesosEm(px, pz)[pesoDe('agua')] : 0; // o peso do Arquipélago
     const f = m.fatorNoite;
     if (dentro) {
       for (const a of this.areas) a.g.visible = Math.hypot(px - a.x, pz - a.z) < a.r + m.nevoa * 0.8;

@@ -199,6 +199,7 @@ afeto, bandeira, Rei, raros, lendários e o conteúdo do Nv.50 para cima).
   - [x] **Mundo novo** (substitui as etapas 8.2 e 8.3; decisões abaixo). Ordem aprovada, cada passo com proposta e imagem antes:
     - [x] **Passo 1 — Mapa novo:** redondo, Reino no centro, 5 biomas, arquipélago, as 2 masmorras de hoje no lugar novo.
           *Feito:* raio de 390 m (`versaoMapa: 2`); ordem fixa Gelo > Floresta > Deserto > Vulcânico > Arquipélago (aprovada);
+          *Depois (`versaoMapa: 3`, para ficar como a arte do mapa):* Gelo (noroeste) > Vulcânico > Floresta > Arquipélago (sul) > Deserto (oeste);
           Reino de 100 m de raio no meio com 5 portões, estrada em anel e espaço livre; a Estrada Real virou os 5 caminhos
           (`ESTRADAS`); **anel tranquilo** de 45 m (aprovado); Arquipélago com água rasa (65% da velocidade), ilhas e canais
           fundos; Sol, Luz, Lua e Trevas como visitantes raros (~1 em 10); lugares das vilas e das masmorras novas guardados

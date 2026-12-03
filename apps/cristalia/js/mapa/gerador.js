@@ -111,6 +111,8 @@ export function pesosEm(x, z) {
   return PESOS;
 }
 export const idDoPeso = (i) => IDS[i];
+// A posição de um bioma na lista de pesos (não depende da ordem escolhida no config)
+export const pesoDe = (id) => IDS.indexOf(id);
 export const N_PESOS = N_BIOMAS + 1;
 // O bioma de um ponto (o que vale mais)
 export function biomaEm(x, z) {

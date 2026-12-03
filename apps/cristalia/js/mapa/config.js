@@ -12,7 +12,7 @@
 export const CONFIG_MAPA = {
   semente: 20261121,      // seed do mundo (a mesma para todos os jogadores)
   raioMundo: 390,         // raio do mapa redondo, em metros (mundo novo: 5 biomas de ~300 m em volta do Reino)
-  versaoMapa: 2,          // sobe quando o desenho do mapa muda (o jogo salvo de outro mapa acorda no castelo)
+  versaoMapa: 3,          // sobe quando o desenho do mapa muda (o jogo salvo de outro mapa acorda no castelo)
   tamChunk: 32,           // tamanho de cada chunk (m)
   divisoes: 12,           // quadrados do chão por lado do chunk (perto)
   divisoesLonge: 6,       // quadrados do chão por lado do chunk (longe: LOD)
@@ -20,11 +20,11 @@ export const CONFIG_MAPA = {
   anelTranquilo: 45,      // depois dos portões, esses metros de cada bioma só têm monstros fracos (sem grupos)
 
   // Biomas em fatias em volta do Reino, na ORDEM FIXA abaixo (cada um ao lado de vizinhos que combinam):
-  // Gelo > Floresta > Deserto > Vulcânico > Água > (volta ao Gelo).
+  // Gelo (noroeste) > Vulcânico (nordeste) > Floresta (leste) > Água (sul) > Deserto (oeste) > (volta ao Gelo).
   //  raio = Gelo (Picos Nevados), planta = Floresta, terra = Deserto, fogo = Vulcânico, agua = Arquipélago
   biomas: {
-    lista: ['raio', 'planta', 'terra', 'fogo', 'agua'],
-    angulo0: -90,         // o 1º bioma (Gelo) fica para o "norte" (graus; -90 = -z)
+    lista: ['raio', 'fogo', 'planta', 'agua', 'terra'],
+    angulo0: -126,        // o 1º bioma (Gelo) fica no "noroeste" (graus; -90 = norte = -z)
     distancia: 250,       // distância do centro de cada bioma até o meio do Reino (m)
     tamanhoPorBioma: { raio: 1, planta: 1, terra: 1, fogo: 1, agua: 1 }, // quem ocupa mais espaço
     torcao: 60,           // quanto as bordas dos biomas são onduladas (m)

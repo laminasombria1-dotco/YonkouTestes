@@ -17,7 +17,7 @@
 // porque a Estrada Real do Gelo vai para -z).
 // =============================================================
 import * as THREE from 'three';
-import { pesosEm } from '../mapa/gerador.js';
+import { pesosEm, pesoDe } from '../mapa/gerador.js';
 import { alturaEm } from '../mapa/altura.js';
 import { GELO, meioTrilha } from './lugares.js';
 import { Forno, pontos, juntar, pocasDeLuz } from './comum.js';
@@ -272,7 +272,7 @@ export class BiomaGelo {
       this.ptFumaca.position.y = (t * 0.4) % 1.2;  // a fumaça, o vapor e a bruma sobem devagar (e voltam)
     }
     // neve: só no Gelo (some na borda do bioma) e não na qualidade Fraco
-    const pg = dentro ? pesosEm(px, pz)[0] : 0; // 0 = 'raio' (o 1º bioma da lista)
+    const pg = dentro ? pesosEm(px, pz)[pesoDe('raio')] : 0; // o peso do Gelo
     const nv = this.neve;
     nv.visible = pg > 0.05 && m.chunks.nomeQ !== 'fraco';
     if (nv.visible) {

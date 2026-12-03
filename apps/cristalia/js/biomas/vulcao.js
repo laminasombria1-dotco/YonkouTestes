@@ -15,7 +15,7 @@
 // As peças comuns (colunas, obsidiana, Árvores-Brasa...) saem nos chunks (as funções lá embaixo).
 // =============================================================
 import * as THREE from 'three';
-import { NIVEL_AGUA, CALDEIRA as CV, BIOMAS, pesosEm } from '../mapa/gerador.js';
+import { NIVEL_AGUA, CALDEIRA as CV, BIOMAS, pesosEm, pesoDe } from '../mapa/gerador.js';
 import { alturaEm } from '../mapa/altura.js';
 import { Forno, pontos, juntar, rngDe } from './comum.js';
 
@@ -288,7 +288,7 @@ export class BiomaVulcao {
   atualizar(dt, t, pausado) {
     const m = this.m, px = m.pos.x, pz = m.pos.z, dentro = !m.masmorras?.ativa;
     this.grupo.visible = dentro;
-    const pv = dentro ? pesosEm(px, pz)[3] : 0; // 3 = 'fogo' (o Vulcânico) na lista dos biomas
+    const pv = dentro ? pesosEm(px, pz)[pesoDe('fogo')] : 0; // o peso do Vulcânico
     // a Chuva de Cinzas: de 6 a 13 minutos de Vulcânico entre uma e outra, 90 s cada
     const C = this.chuva;
     if (!pausado && pv > 0.5) {

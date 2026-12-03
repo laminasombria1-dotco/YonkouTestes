@@ -16,7 +16,7 @@
 // o fogo dos braseiros e o topo de ouro são brilho falso.
 // =============================================================
 import * as THREE from 'three';
-import { NIVEL_AGUA, LAGOS, CAMINHO_DESERTO as CD, pesosEm } from '../mapa/gerador.js';
+import { NIVEL_AGUA, LAGOS, CAMINHO_DESERTO as CD, pesosEm, pesoDe } from '../mapa/gerador.js';
 import { alturaEm } from '../mapa/altura.js';
 import { Forno, pontos, rngDe } from './comum.js';
 
@@ -282,7 +282,7 @@ export class BiomaDeserto {
   atualizar(dt, t, pausado) {
     const m = this.m, px = m.pos.x, pz = m.pos.z, dentro = !m.masmorras?.ativa;
     this.grupo.visible = dentro;
-    const pd = dentro ? pesosEm(px, pz)[2] : 0; // 2 = 'terra' (o Deserto) na lista dos biomas
+    const pd = dentro ? pesosEm(px, pz)[pesoDe('terra')] : 0; // o peso do Deserto
     // Khamsin: de 5 a 12 minutos de deserto entre uma e outra, 90 s cada
     const K = this.khamsin;
     if (!pausado && pd > 0.5) {

@@ -10,10 +10,10 @@
 // As dungeons e as masmorras mudam o céu depois disso, por cima.
 // =============================================================
 import * as THREE from 'three';
-import { pesosEm } from '../mapa/gerador.js';
+import { pesosEm, pesoDe } from '../mapa/gerador.js';
 
-// índice de cada bioma na lista de pesos (a ordem de CONFIG_MAPA.biomas.lista)
-const I = { raio: 0, planta: 1, terra: 2, fogo: 3, agua: 4 };
+// índice de cada bioma na lista de pesos
+const I = Object.fromEntries(['raio', 'planta', 'terra', 'fogo', 'agua'].map((id) => [id, pesoDe(id)]));
 const C = (h) => new THREE.Color(h);
 // Por bioma: névoa de dia e de noite (com a força da mistura), luz do céu, do chão e do sol
 const TINTAS = {
