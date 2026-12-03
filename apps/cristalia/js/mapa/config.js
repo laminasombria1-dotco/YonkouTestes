@@ -47,6 +47,7 @@ export const CONFIG_MAPA = {
 //  nevoa:      distância de visão (m)
 //  densidade:  multiplica a quantidade de objetos
 //  pixel:      resolução máxima da tela (1 = mais leve)
+//  solo:       o grão do chão (Fase 3 gráfica, veja mapa/solo.js): 0 = sem textura de detalhe, 1 = uma camada, 2 = duas
 //  vegetacao:  a grama 3D (Fase 2 gráfica, veja mapa/vegetacao.js). Só os chunks de detalhe total (detalhe) têm.
 //    dens    = fração das células de 0,8 m que podem ter planta (o mesmo tufo que existe no Fraco existe no Forte)
 //    max     = limite de plantas por chunk (trava de segurança)
@@ -57,11 +58,11 @@ export const CONFIG_MAPA = {
 //    fade    = [onde as plantas começam a sumir, onde somem de vez] em metros do jogador
 //              (tem que ser menor que a largura do detalhe total: 32 m por chunk de detalhe)
 export const QUALIDADES = {
-  fraco: { nome: 'Fraco', raioChunks: 2, detalhe: 1, nevoa: 78, densidade: 0.6, pixel: 1,
+  fraco: { nome: 'Fraco', raioChunks: 2, detalhe: 1, nevoa: 78, densidade: 0.6, pixel: 1, solo: 0,
     vegetacao: { dens: 0.45, max: 600, tipos: ['tufo', 'flor', 'seco'], laminas: [3, 3], petalas: 3, aneis: 1, ladoArbusto: 5, folhas: [3, 4, 1], vento: 0, fade: [14, 26] } },
-  medio: { nome: 'Médio', raioChunks: 3, detalhe: 1, nevoa: 108, densidade: 1, pixel: 1.5,
+  medio: { nome: 'Médio', raioChunks: 3, detalhe: 1, nevoa: 108, densidade: 1, pixel: 1.5, solo: 1,
     vegetacao: { dens: 0.8, max: 1100, tipos: ['tufo', 'flor', 'seco', 'capim', 'arbusto', 'folha'], laminas: [4, 5], petalas: 4, aneis: 2, ladoArbusto: 5, folhas: [4, 5, 1], vento: 1, fade: [18, 30] } },
-  forte: { nome: 'Forte', raioChunks: 4, detalhe: 2, nevoa: 138, densidade: 1.2, pixel: 1.75,
+  forte: { nome: 'Forte', raioChunks: 4, detalhe: 2, nevoa: 138, densidade: 1.2, pixel: 1.75, solo: 2,
     vegetacao: { dens: 1, max: 1800, tipos: ['tufo', 'flor', 'seco', 'capim', 'arbusto', 'folha'], laminas: [5, 7], petalas: 6, aneis: 2, ladoArbusto: 6, folhas: [5, 6, 2], vento: 2, fade: [34, 56] } },
 };
 export const ORDEM_QUALIDADES = ['fraco', 'medio', 'forte'];

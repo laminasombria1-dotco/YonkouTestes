@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { CONFIG_MAPA as C, QUALIDADES } from './config.js';
 import {
-  SEMENTE, RAIO_MUNDO, NIVEL_AGUA, POIS, RESERVAS, LAGOA, aleatorio, semente3,
+  SEMENTE, RAIO_MUNDO, NIVEL_AGUA, POIS, RESERVAS, LAGOA, aleatorio, semente3, ruido,
   pesosEm, idDoPeso, N_PESOS, biomaEm, lagoEm, geloEm, naEstradaReal, ESTRADA, CAMINHO_DESERTO, CALDEIRA, naBaciaAcida, FUNDO_BLOQUEIO,
 } from './gerador.js';
 // Água funda (onde não dá para andar, bloqueadoEm no altura.js): o fundo é bem mais escuro, para ver de longe
@@ -26,8 +26,10 @@ import { TRACADOS, REINO, S_LAGO, foraDungeons } from '../dungeon.js';
 import { GELO, naTrilhaGelo } from '../biomas/lugares.js';
 import { PAL_GELO, pinheiroNevado } from '../biomas/gelo.js';
 import { semIndice, UNI, materialDesbota, atualizarDesbota, materialFuro } from '../biomas/comum.js';
-import { variarChao, tintaDaFronteira, sombraDeContato, aoDoChao, aoVertical, tomDoObjeto } from './tons.js';
+import { variarChao, sombraDeContato, aoDoChao, aoVertical, tomDoObjeto } from './tons.js';
+import { FACETA, SUP, sup, tom, cor, mancha, pontoAtual, passo, materialChao } from './solo.js';
 import { criarVegetacao, UNI_VEG } from './vegetacao.js';
+import * as DT from './detalhes.js';
 import * as AR from '../biomas/arquipelago.js';
 import * as FL from '../biomas/floresta.js';
 import * as DS from '../biomas/deserto.js';
@@ -49,6 +51,7 @@ const GEO = {
 };
 // as formas das melhorias dos biomas (biomas/comum.js), com o prefixo u_ (para não confundir com as de cima)
 for (const [k, g] of Object.entries(UNI)) GEO['u_' + k] = g;
+for (const [k, g] of Object.entries(DT.FORMAS)) GEO['u_' + k] = g; // Fase 3 (detalhes.js)
 const lambert = (o) => new THREE.MeshLambertMaterial({ flatShading: true, ...o });
 const MAT = {
   base: lambert({ color: '#ffffff' }), // a cor de cada objeto vem da "cor da instância"
@@ -63,7 +66,7 @@ const MAT = {
 };
 // tipo das peças do Forno (biomas/) -> material dos chunks
 // (no chunk o enxofre e a obsidiana usam o material comum com a cor deles: 1 desenho a menos cada, por chunk)
-const TIPO_MAT = { n: 'base', a: 'ambar', c: 'ciano', o: 'ouro', f: 'lavaViva', e: 'base', g: 'base', p: 'base_d' };
+const TIPO_MAT = { n: 'base', a: 'ambar', c: 'ciano', o: 'ouro', f: 'lavaViva', e: 'base', g: 'base', p: 'base_d', i: 'gelo' };
 const TIPO_COR = { e: '#f2d84a', g: '#1c191d' };
 // Etapa 0 (melhorias dos biomas): os objetos de cada chunk são JUNTADOS numa malha só por
 // material (a cor de cada peça vai nos vértices). Mesmo visual, bem menos desenhos por quadro.
@@ -73,7 +76,6 @@ const MAT_J = Object.fromEntries(Object.entries(MAT).map(([k, m]) => { const c =
 MAT_J.base_d = materialDesbota(MAT_J.base);
 // árvores, pedras e o resto: ficam meio transparentes quando tampam o jogador (o chão fica de fora)
 for (const [k, m] of [...Object.entries(MAT), ...Object.entries(MAT_J)]) if (k !== 'base_d') materialFuro(m);
-const MAT_CHAO = lambert({ vertexColors: true });
 // o gelo do Gelo (lagos e rios congelados): o ciano do guia
 const GELO_LAGO = ['#4a89aa', '#5596b6', '#3f7d9e', '#6aaac8', '#4a89aa'];
 const GELO_RIO = ['#5596b6', '#6aaac8', '#4a89aa', '#8fc4dc'];
@@ -120,12 +122,13 @@ const COR = {
   flor: ['#ff7eb6', '#ffd23f', '#ffffff', '#b58cff'],
 };
 const c3 = new THREE.Color();
-// pesosEm devolve sempre a mesma lista (reaproveitada): guardamos uma referência a ela
-const LISTA_PESOS = pesosEm(0, 0);
-const PESOS_ATUAIS = () => LISTA_PESOS;
-const passoSuave = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+const passoSuave = passo;
 const sorteio = (rng, lista) => lista[Math.floor(rng() * lista.length)];
 const IDS_PESOS = Array.from({ length: N_PESOS }, (_, i) => idDoPeso(i)); // o bioma de cada posição da lista de pesos
+// Fase 3 (o chão): contas reaproveitadas, para não criar objetos a cada ponto
+const W_SOLO = new Float32Array(N_PESOS), SUP_ACC = [0, 0, 0, 0], COR_ACC = new THREE.Color(), CS = new THREE.Color(), CS2 = new THREE.Color();
+// Areia e terra molhadas: escurecem perto da linha da água (a margem fica mais natural)
+const molhado = (c, y) => { const k = 1 - passo(NIVEL_AGUA + 0.85, NIVEL_AGUA + 0.05, y) * 0.28; return c.multiplyScalar(k); };
 
 export class Chunks {
   constructor(mundo, qualidade) {
@@ -282,60 +285,70 @@ export class Chunks {
   }
 
   // ---------- chão ----------
+  // Fase 3 gráfica (solo.js): a cor e a luz são calculadas em cada PONTO da grade (não mais um sorteio por triângulo):
+  // os triângulos vizinhos dividem os pontos, então o chão muda de cor aos poucos (sem xadrez) e sem emenda entre chunks.
+  // Os triângulos continuam os mesmos (o relevo e a colisão não mudam); a luz mistura a face (low poly) com o relevo (FACETA).
   criarChao(ch) {
-    const passo = ch.lod ? DIV / C.divisoesLonge : 1, n = DIV / passo;
+    const passo = ch.lod ? DIV / C.divisoesLonge : 1, n = DIV / passo, N1 = n + 1;
     const i0 = ch.cx * DIV, j0 = ch.cz * DIV, E = ESPACO;
+    const nivelSolo = ch.lod ? 0 : this.q.solo || 0; // a textura de detalhe só perto (longe ela já sumiu)
     const nTri = n * n * 2 + 4 * n * 4;
-    const pos = new Float32Array(nTri * 9), cor = new Float32Array(nTri * 9);
-    const rng = aleatorio(semente3(SEMENTE, ch.cx * 7 + 3, ch.cz * 5 + 1));
-    let o = 0;
-    // Fase 1 gráfica (tons.js): cada vértice do chão ganha uma variação de cor (manchas, regiões quentes e frias, grão fino) e
-    // fica mais escuro debaixo das árvores e em volta das pedras (a "oclusão assada": só cor, sem custo na hora de desenhar).
-    // Tudo depende só da posição e da semente: o mesmo mapa sai sempre igual. As saias (paredes de baixo) ficam de uma cor só.
+    const pos = new Float32Array(nTri * 9), cor = new Float32Array(nTri * 9), nor = new Float32Array(nTri * 9);
+    const sp = nivelSolo ? new Float32Array(nTri * 12) : null;
     const oclusores = this.oclusoresDo(ch);
-    const sombras = new Map(); // o mesmo ponto do chão aparece em vários triângulos: calcula uma vez
-    const tinta = new THREE.Color(), cv = new THREE.Color();
-    let modular = true, kTinta = 0;
-    const tri = (ax, ay, az, bx, by, bz, qx, qy, qz, hex) => {
-      pos[o] = ax; pos[o + 1] = ay; pos[o + 2] = az; pos[o + 3] = bx; pos[o + 4] = by; pos[o + 5] = bz; pos[o + 6] = qx; pos[o + 7] = qy; pos[o + 8] = qz;
-      c3.set(hex);
+    const h = (i, j) => alturaVertice(i, j);
+    // 1) cada ponto da grade: cor (com a variação e a sombra de contato da Fase 1), normal suave e os grãos
+    const GC = new Float32Array(N1 * N1 * 3), GN = new Float32Array(N1 * N1 * 3), GS = new Float32Array(N1 * N1 * 4);
+    const cv = new THREE.Color();
+    for (let a = 0; a <= n; a++) for (let b = 0; b <= n; b++) {
+      const i = i0 + a * passo, j = j0 + b * passo, x = i * E, z = j * E, y = h(i, j);
+      let nx = -(h(i + 1, j) - h(i - 1, j)) / (2 * E), nz = -(h(i, j + 1) - h(i, j - 1)) / (2 * E);
+      const l = Math.hypot(nx, 1, nz); nx /= l; nz /= l;
+      const g = a * N1 + b;
+      GN[g * 3] = nx; GN[g * 3 + 1] = 1 / l; GN[g * 3 + 2] = nz;
+      cv.copy(this.corDoSolo(x, z, y, 1 / l));
+      variarChao(cv, x, y, z);
+      const sh = oclusores.length ? sombraDeContato(oclusores, x, z) : 1;
+      GC[g * 3] = cv.r * sh; GC[g * 3 + 1] = cv.g * sh; GC[g * 3 + 2] = cv.b * sh;
+      for (let k = 0; k < 4; k++) GS[g * 4 + k] = SUP[k];
+    }
+    // 2) os triângulos (a normal de cada ponta mistura a face com a normal suave do ponto)
+    let o = 0;
+    const fn = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3();
+    const tri = (ga, gb, gc) => {
       for (let k = 0; k < 3; k++) {
-        if (!modular) { cor[o + k * 3] = c3.r; cor[o + k * 3 + 1] = c3.g; cor[o + k * 3 + 2] = c3.b; continue; }
-        const x = pos[o + k * 3], y = pos[o + k * 3 + 1], z = pos[o + k * 3 + 2];
-        cv.copy(c3);
-        if (kTinta > 0) cv.lerp(tinta, kTinta); // fronteira entre biomas: transição mais suave
-        variarChao(cv, x, y, z);
-        const chave = Math.round(x * 8) * 20011 + Math.round(z * 8);
-        let sh = sombras.get(chave);
-        if (sh === undefined) { sh = oclusores.length ? sombraDeContato(oclusores, x, z) : 1; sombras.set(chave, sh); }
-        cor[o + k * 3] = cv.r * sh; cor[o + k * 3 + 1] = cv.g * sh; cor[o + k * 3 + 2] = cv.b * sh;
+        const g = k === 0 ? ga : k === 1 ? gb : gc, a = Math.floor(g / N1), b = g % N1;
+        pos[o + k * 3] = (i0 + a * passo) * E; pos[o + k * 3 + 1] = h(i0 + a * passo, j0 + b * passo); pos[o + k * 3 + 2] = (j0 + b * passo) * E;
+      }
+      u.set(pos[o + 3] - pos[o], pos[o + 4] - pos[o + 1], pos[o + 5] - pos[o + 2]);
+      w.set(pos[o + 6] - pos[o], pos[o + 7] - pos[o + 1], pos[o + 8] - pos[o + 2]);
+      fn.crossVectors(u, w).normalize();
+      for (let k = 0; k < 3; k++) {
+        const g = k === 0 ? ga : k === 1 ? gb : gc, q = o + k * 3;
+        cor[q] = GC[g * 3]; cor[q + 1] = GC[g * 3 + 1]; cor[q + 2] = GC[g * 3 + 2];
+        u.set(GN[g * 3], GN[g * 3 + 1], GN[g * 3 + 2]).multiplyScalar(1 - FACETA).addScaledVector(fn, FACETA).normalize();
+        nor[q] = u.x; nor[q + 1] = u.y; nor[q + 2] = u.z;
+        if (sp) for (let c = 0; c < 4; c++) sp[(o / 3 + k) * 4 + c] = GS[g * 4 + c];
       }
       o += 9;
     };
-    // cor de um triângulo (pelo centro dele e pela inclinação)
-    const corTri = (ax, ay, az, bx, by, bz, qx, qy, qz) => {
-      const ux = bx - ax, uy = by - ay, uz = bz - az, vx = qx - ax, vy = qy - ay, vz = qz - az;
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      const inc = ny / (Math.hypot(nx, ny, nz) || 1);
-      return this.corDoChao((ax + bx + qx) / 3, (az + bz + qz) / 3, (ay + by + qy) / 3, inc, rng, true);
-    };
-    const h = (i, j) => alturaVertice(i, j);
     for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
-      const i = i0 + a * passo, j = j0 + b * passo, ip = i + passo, jp = j + passo;
-      const x0 = i * E, x1 = ip * E, z0 = j * E, z1 = jp * E;
-      const h00 = h(i, j), h10 = h(ip, j), h01 = h(i, jp), h11 = h(ip, jp);
-      pesosEm((x0 + x1) / 2, (z0 + z1) / 2); // o bioma do quadrado (os 2 triângulos usam o mesmo)
-      kTinta = tintaDaFronteira(LISTA_PESOS, IDS_PESOS, tinta);
-      tri(x0, h00, z0, x0, h01, z1, x1, h10, z0, corTri(x0, h00, z0, x0, h01, z1, x1, h10, z0));
-      tri(x1, h10, z0, x0, h01, z1, x1, h11, z1, corTri(x1, h10, z0, x0, h01, z1, x1, h11, z1));
+      const g00 = a * N1 + b, g10 = (a + 1) * N1 + b, g01 = a * N1 + b + 1, g11 = (a + 1) * N1 + b + 1;
+      tri(g00, g01, g10);
+      tri(g10, g01, g11);
     }
-    // saias: paredes curtas para baixo em volta do chunk (tapam frestas entre chunks com detalhes diferentes)
-    modular = false;
-    const corSaia = this.corDoChao((i0 + DIV / 2) * E, (j0 + DIV / 2) * E, h(i0 + DIV / 2, j0 + DIV / 2), 0.3, rng); // uma cor só (quase nunca aparece)
+    // saias: paredes curtas para baixo em volta do chunk (tapam frestas entre chunks com detalhes diferentes). Uma cor só.
+    const corSaia = this.corDoSolo((i0 + DIV / 2) * E, (j0 + DIV / 2) * E, h(i0 + DIV / 2, j0 + DIV / 2), 0.3).clone().multiplyScalar(0.8);
+    const tri2 = (ax, ay, az, bx, by, bz, qx, qy, qz) => {
+      pos[o] = ax; pos[o + 1] = ay; pos[o + 2] = az; pos[o + 3] = bx; pos[o + 4] = by; pos[o + 5] = bz; pos[o + 6] = qx; pos[o + 7] = qy; pos[o + 8] = qz;
+      u.set(bx - ax, by - ay, bz - az); w.set(qx - ax, qy - ay, qz - az); fn.crossVectors(u, w).normalize();
+      for (let k = 0; k < 3; k++) { cor[o + k * 3] = corSaia.r; cor[o + k * 3 + 1] = corSaia.g; cor[o + k * 3 + 2] = corSaia.b; nor[o + k * 3] = fn.x; nor[o + k * 3 + 1] = fn.y; nor[o + k * 3 + 2] = fn.z; }
+      o += 9;
+    };
     const saia = (xa, za, ha, xb, zb, hb) => {
-      const y = Math.min(ha, hb) - 3, hex = corSaia;
-      tri(xa, ha, za, xb, hb, zb, xa, y, za, hex); tri(xb, hb, zb, xb, y, zb, xa, y, za, hex);
-      tri(xa, ha, za, xa, y, za, xb, hb, zb, hex); tri(xb, hb, zb, xa, y, za, xb, y, zb, hex);
+      const y = Math.min(ha, hb) - 3;
+      tri2(xa, ha, za, xb, hb, zb, xa, y, za); tri2(xb, hb, zb, xb, y, zb, xa, y, za);
+      tri2(xa, ha, za, xa, y, za, xb, hb, zb); tri2(xb, hb, zb, xa, y, za, xb, y, zb);
     };
     for (let a = 0; a < n; a++) {
       const ia = i0 + a * passo, ib = ia + passo, ja = j0 + a * passo, jb = ja + passo;
@@ -347,9 +360,10 @@ export class Chunks {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
-    g.computeVertexNormals();
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (sp) g.setAttribute('sup', new THREE.BufferAttribute(sp, 4));
     g.computeBoundingSphere();
-    this.adicionar(ch, new THREE.Mesh(g, MAT_CHAO));
+    this.adicionar(ch, new THREE.Mesh(g, materialChao(nivelSolo)));
   }
 
   // As árvores, pedras e cactos do chunk que fazem sombra de contato no chão (e na vegetação)
@@ -367,112 +381,183 @@ export class Chunks {
     return oclusores;
   }
 
-  // jaCalculado: os pesos dos biomas deste ponto já foram calculados (pesosEm) logo antes
-  corDoChao(x, z, y, inc, rng, jaCalculado = false) {
-    // dungeons: chão de basalto (Brasas) e de floresta fechada (Trilha), como antes
-    // o Reino (no meio do mapa): grama (o calçamento e as praças são peças do reino.js)
-    if (REINO.perto(x, z)) return sorteio(rng, ['#7fbf5a', '#86c45e', '#76b452']);
+  // A cor do chão num PONTO da grade (Fase 3: solo.js). Devolve um THREE.Color (temporário: copie logo) e deixa em SUP
+  // quanto este ponto quer de cada grão da textura de detalhe. Nada de sorteio: só posição + semente.
+  corDoSolo(x, z, y, inc) {
+    pontoAtual(x, z);
+    const esp = this.corEspecial(x, z, y);
+    if (esp) return esp;
+    // os biomas do ponto. Na fronteira as cores se MISTURAM (antes cada triângulo sorteava um bioma: ficava pontilhado),
+    // e um ruído deixa a borda irregular, como na natureza
+    const P = pesosEm(x, z);
+    let soma = 0, im = 0;
+    for (let i = 0; i < N_PESOS; i++) {
+      let w = P[i];
+      if (w > 0.001 && w < 0.999) w = passo(0.12, 0.88, w + 0.3 * ruido(x / 13, z / 13, 0x51a + i * 17) + 0.1 * ruido(x / 3.7, z / 3.7, 0x77 + i));
+      W_SOLO[i] = w; soma += w;
+      if (P[i] > P[im]) im = i;
+    }
+    if (soma < 1e-4) { W_SOLO.fill(0); W_SOLO[im] = soma = 1; }
+    COR_ACC.setRGB(0, 0, 0); SUP_ACC.fill(0);
+    let usado = 0;
+    for (let i = 0; i < N_PESOS; i++) {
+      const w = W_SOLO[i] / soma;
+      if (w < 0.02) continue;
+      const c = this.corDoBioma(IDS_PESOS[i], x, z, y, inc);
+      COR_ACC.r += c.r * w; COR_ACC.g += c.g * w; COR_ACC.b += c.b * w;
+      for (let k = 0; k < 4; k++) SUP_ACC[k] += SUP[k] * w;
+      usado += w;
+    }
+    COR_ACC.multiplyScalar(1 / usado);
+    sup(SUP_ACC[0] / usado, SUP_ACC[1] / usado, SUP_ACC[2] / usado, SUP_ACC[3] / usado);
+    return COR_ACC;
+  }
+
+  // Lugares com chão próprio (não misturam com o bioma): Reino, dungeons antigas, Estrada Real, o lago escondido
+  corEspecial(x, z, y) {
+    if (REINO.perto(x, z)) { sup(0, 0.8, 0, 0); return tom(['#76b452', '#7fbf5a', '#86c45e']); }
     const tr = TRACADOS.find((t) => t !== REINO && t.local(x, z).s > t.sMin + 8 && t.fora(x, z) < 8);
     if (tr?.id === 'brasas') {
+      sup(0, 0.3, 0, 0.8);
       const fd = tr.fora(x, z);
-      return fd > 2 ? (rng() < 0.5 ? '#3a2a26' : '#2e2220') : (rng() < 0.08 ? '#c8461a' : sorteio(rng, ['#5a3a30', '#6b4535', '#4d3229']));
+      return fd > 2 ? tom(['#3a2a26', '#2e2220']) : (mancha(1.5) > 0.86 ? cor('#c8461a') : tom(['#5a3a30', '#6b4535', '#4d3229']));
     }
     if (tr) {
+      sup(0, 1, 0, 0);
       const fd = tr.fora(x, z), lp = tr.local(x, z);
-      if (fd > 2) return sorteio(rng, ['#1f4a2a', '#26522e', '#1a4024']);
-      if (Math.abs(lp.s - S_LAGO) < 4.2 && Math.abs(lp.lat) > 2.6) return '#2a6a6a';
-      return rng() < 0.1 ? '#6a5236' : sorteio(rng, ['#3f7a3a', '#4a8a40', '#36703a', '#2f6a34']);
+      if (fd > 2) return tom(['#1f4a2a', '#26522e', '#1a4024']);
+      if (Math.abs(lp.s - S_LAGO) < 4.2 && Math.abs(lp.lat) > 2.6) return cor('#2a6a6a');
+      return mancha(2) > 0.82 ? cor('#6a5236') : tom(['#3f7a3a', '#4a8a40', '#36703a', '#2f6a34']);
     }
-    // os caminhos do Reino (dos 5 portões para fora)
-    { const e = naEstradaReal(x, z); if (e.dentro && e.lat < ESTRADA.largura + 0.4) return sorteio(rng, ['#9c9484', '#a8a090', '#8e877a']); } // pedras do calçamento
-    // o lago escondido da Floresta (cores do mapa antigo)
+    { const e = naEstradaReal(x, z); if (e.dentro && e.lat < ESTRADA.largura + 0.4) { sup(0, 0.2, 0, 0.9); return tom(['#9c9484', '#a8a090', '#8e877a'], 0.4); } } // pedras do calçamento
     const dl = Math.hypot(x - LAGOA.x, z - LAGOA.z);
-    if (dl < LAGOA.r + 1) return '#3a8a8a';
-    if (dl < LAGOA.r + 5) return sorteio(rng, ['#5a8a3a', '#6a9a4a']);
-    // bioma do ponto (perto das bordas, sorteado pelo peso de cada um: a mistura fica natural)
-    const P = jaCalculado ? PESOS_ATUAIS() : pesosEm(x, z);
-    let r = rng(), id = 'campo';
-    for (let i = 0; i < N_PESOS; i++) { r -= P[i]; if (r <= 0) { id = idDoPeso(i); break; } }
-    if (Math.hypot(x, z) > RAIO_MUNDO - 4) return sorteio(rng, BORDA[id]);
-    if (geloEm(x, z)) return sorteio(rng, GELO_LAGO); // lago congelado: o gelo ciano do guia
-    if (id === 'raio') return this.corDoGelo(x, z, y, inc, rng);
-    if (id === 'planta') return this.corDaFloresta(y, inc, rng);
-    if (id === 'terra') return this.corDoDeserto(x, z, y, inc, rng);
-    if (id === 'fogo') return this.corDoVulcao(x, z, y, inc, rng);
-    if (id === 'agua') return this.corDoArquipelago(y, inc, rng);
-    if (y < NIVEL_AGUA - 0.15) return id === 'fogo' ? '#3a1a12' : y < FUNDO ? '#1f4f70' : id === 'agua' ? '#5fc8c0' : '#4f9fb8'; // rasa clarinha, funda (não dá para andar) escura
-    if (y < NIVEL_AGUA + 0.45) return id === 'fogo' ? sorteio(rng, ['#c8461a', '#8a2e14']) : id === 'raio' ? '#d8e8f2' : sorteio(rng, ['#e2cd90', '#ecd9a0']);
-    if (y > 13 && id !== 'fogo' && inc > 0.55) return sorteio(rng, PALETA.raio); // neve no alto dos picos
-    if (inc < 0.72) {
-      if (id === 'terra') return Math.floor(y * 1.3) % 2 ? '#c27a4e' : '#b06a42'; // camadas do cânion
-      return sorteio(rng, ENCOSTA[id]);
-    }
-    return sorteio(rng, PALETA[id]);
+    if (dl < LAGOA.r + 1) { sup(0, 0, 0, 0); return cor('#3a8a8a'); }
+    if (dl < LAGOA.r + 5) { sup(0, 1, 0, 0); return tom(['#5a8a3a', '#6a9a4a']); }
+    return null;
+  }
+
+  // A cor de UM bioma neste ponto (a mistura é feita em corDoSolo)
+  corDoBioma(id, x, z, y, inc) {
+    if (Math.hypot(x, z) > RAIO_MUNDO - 4) { sup(0, 0.5, 0, 0.5); return tom(BORDA[id]); }
+    if (id === 'raio') return geloEm(x, z) ? (sup(0, 0, 0.25, 0), tom(GELO_LAGO)) : this.corDoGelo(x, z, y, inc); // lago congelado: o gelo ciano do guia
+    if (id === 'planta') return this.corDaFloresta(x, z, y, inc);
+    if (id === 'terra') return this.corDoDeserto(x, z, y, inc);
+    if (id === 'fogo') return this.corDoVulcao(x, z, y, inc);
+    if (id === 'agua') return this.corDoArquipelago(x, z, y, inc);
+    // campo (a beirada do Reino)
+    sup(0, 1, 0, 0);
+    if (y < NIVEL_AGUA - 0.15) return cor(y < FUNDO ? '#1f4f70' : '#4f9fb8');
+    if (y < NIVEL_AGUA + 0.45) { sup(0.8, 0.2, 0, 0); return tom(['#e2cd90', '#ecd9a0']); }
+    if (inc < 0.72) { sup(0, 0.4, 0, 0.8); return tom(ENCOSTA.campo); }
+    return molhado(tom(PALETA.campo), y);
   }
 
   // O chão do Gelo (a paleta do guia do Lâmina): neve clara no plano, azul-ardósia nas
-  // ladeiras, rocha escura nos paredões, rios congelados, a trilha batida e o acampamento
-  corDoGelo(x, z, y, inc, rng) {
-    if (y < NIVEL_AGUA + 0.1) return sorteio(rng, GELO_RIO);                 // rio congelado
+  // ladeiras, rocha escura nos paredões, rios congelados, a trilha batida e o acampamento.
+  // Fase 3: as faixas se misturam pela inclinação e a beira dos lagos congelados ganha geada.
+  corDoGelo(x, z, y, inc) {
+    if (y < NIVEL_AGUA + 0.1) { sup(0, 0, 0.3, 0); return tom(GELO_RIO); }                 // rio congelado
     const lt = naTrilhaGelo(x, z);
-    if (lt < 1.7) return sorteio(rng, ['#aab8c8', '#b3c0cf', '#a2b1c2']);   // neve batida
-    if (lt < 2.7) return rng() < 0.6 ? sorteio(rng, ['#7d746a', '#8a8076', '#6e665e']) : '#aab8c8'; // lama nas bordas
-    if (Math.hypot(x - GELO.acamp.x, z - GELO.acamp.z) < 10) return sorteio(rng, ['#cfdae5', '#c3cfdb', '#dbe4ee']);
-    if (inc < 0.45) return sorteio(rng, [PAL_GELO.rocha, PAL_GELO.rocha2, '#404c5a']);
-    if (inc < 0.62) return sorteio(rng, [PAL_GELO.sombra, '#9bb3cb']);
-    if (inc < 0.8) return sorteio(rng, ['#c9d8e6', '#bccfe0']);
-    return sorteio(rng, [PAL_GELO.neve, PAL_GELO.neve2, '#f2f7fc', '#e8f0f8']);
+    if (lt < 1.7) { sup(0, 0.4, 0.6, 0); return tom(['#aab8c8', '#b3c0cf', '#a2b1c2']); }   // neve batida
+    if (lt < 2.7) { sup(0, 0.8, 0.3, 0); return mancha(1.2) < 0.6 ? tom(['#7d746a', '#8a8076', '#6e665e']) : cor('#aab8c8'); } // lama nas bordas
+    if (Math.hypot(x - GELO.acamp.x, z - GELO.acamp.z) < 10) { sup(0, 0.3, 0.8, 0); return tom(['#cfdae5', '#c3cfdb', '#dbe4ee']); }
+    // da rocha (paredão) para a neve (plano), aos poucos
+    const rocha = 1 - passo(0.4, 0.58, inc), ard = (1 - passo(0.6, 0.8, inc)) - rocha;
+    const c = CS.copy(tom([PAL_GELO.neve, PAL_GELO.neve2, '#f2f7fc', '#e8f0f8'], 1.4));
+    if (ard > 0) c.lerp(tom([PAL_GELO.sombra, '#9bb3cb', '#c9d8e6']), ard);
+    if (rocha > 0) c.lerp(tom([PAL_GELO.rocha, PAL_GELO.rocha2, '#404c5a']), rocha);
+    sup(0, 0, 1 - rocha, rocha);
+    // geada azul-clara em volta dos lagos congelados (a transição neve > gelo)
+    if (rocha < 0.5 && y < NIVEL_AGUA + 2 && (geloEm(x + 2.6, z) || geloEm(x - 2.6, z) || geloEm(x, z + 2.6) || geloEm(x, z - 2.6))) c.lerp(cor('#bfe0f0'), 0.55);
+    return c;
   }
 
   // O chão da Floresta (a paleta do guia): musgo profundo, folhas caídas, ardósia nas
-  // ladeiras, lama nas margens e o fundo escuro de tanino dos rios
-  corDaFloresta(y, inc, rng) {
-    if (y < FUNDO) return sorteio(rng, ['#121f25', '#0f1b21', '#16242b']);           // funda: não dá para andar
-    if (y < NIVEL_AGUA - 0.15) return sorteio(rng, ['#2b4652', '#24404a', '#30505a']);
-    if (y < NIVEL_AGUA + 0.4) return sorteio(rng, ['#3a3a2a', '#2f3a2c', '#45402c']);
-    if (inc < 0.6) return sorteio(rng, ['#7a8489', '#6a7479', '#5f696e']);
-    if (inc < 0.8) return sorteio(rng, ['#2a4a3a', '#33503c', '#3a4a32']);
-    return rng() < 0.05 ? sorteio(rng, ['#4a4a2a', '#55502e']) : sorteio(rng, ['#2c5a40', '#335f45', '#26503a', '#2f5a3c', '#3a6a44']);
+  // ladeiras, lama nas margens e o fundo escuro de tanino dos rios. Fase 3: manchas de terra batida.
+  corDaFloresta(x, z, y, inc) {
+    if (y < FUNDO) { sup(0, 0, 0, 0); return tom(['#121f25', '#0f1b21', '#16242b']); }            // funda: não dá para andar
+    if (y < NIVEL_AGUA - 0.15) { sup(0.3, 0.3, 0, 0); return tom(['#2b4652', '#24404a', '#30505a']); }
+    if (y < NIVEL_AGUA + 0.4) { sup(0.3, 0.8, 0, 0); return tom(['#3a3a2a', '#2f3a2c', '#45402c']); }
+    const rocha = 1 - passo(0.52, 0.66, inc), enc = (1 - passo(0.74, 0.86, inc)) - rocha;
+    const c = CS.copy(tom(['#2c5a40', '#335f45', '#26503a', '#2f5a3c', '#3a6a44']));
+    const terra = passo(0.7, 0.86, mancha(9, 3)) * (1 - rocha);          // clareiras de terra e folhas caídas
+    if (terra > 0) c.lerp(tom(['#4a3e2a', '#55472e', '#4a4a2a']), terra * 0.75);
+    if (enc > 0) c.lerp(tom(['#2a4a3a', '#33503c', '#3a4a32']), enc);
+    if (rocha > 0) c.lerp(tom(['#7a8489', '#6a7479', '#5f696e']), rocha);
+    sup(0, 1 - rocha, 0, rocha);
+    return molhado(c, y);
   }
 
   // O chão do Deserto (a paleta do guia "Areias de Djeser-Ra"): areia dourada ao sol, terracota nas
   // sombras das dunas, arenito em camadas nos cânions, lajes no caminho, calcário no planalto e o oásis
-  corDoDeserto(x, z, y, inc, rng) {
+  corDoDeserto(x, z, y, inc) {
     const O = DS.OASIS;
-    if (O) { const d = Math.hypot(x - O.x, z - O.z); if (d < O.r + 0.5) return y < FUNDO ? sorteio(rng, ['#1d6a64', '#1a625c']) : sorteio(rng, ['#3ab5a8', '#34a89c', '#44c0b2']); if (d < O.r + 4) return rng() < 0.12 ? '#e8e4d4' : sorteio(rng, ['#4a5a3a', '#5a6a3e', '#56663c']); }
-    if (y < NIVEL_AGUA + 0.3) return sorteio(rng, ['#9e5a38', '#8a4e32']);
+    if (O) {
+      const d = Math.hypot(x - O.x, z - O.z);
+      if (d < O.r + 0.5) { sup(0.4, 0, 0, 0); return y < FUNDO ? tom(['#1d6a64', '#1a625c']) : tom(['#3ab5a8', '#34a89c', '#44c0b2']); }
+      if (d < O.r + 4) { sup(0, 1, 0, 0); return mancha(1) > 0.85 ? cor('#e8e4d4') : tom(['#4a5a3a', '#5a6a3e', '#56663c']); }
+    }
+    if (y < NIVEL_AGUA + 0.3) { sup(0.6, 0.4, 0, 0); return tom(['#9e5a38', '#8a4e32']); }
     const C = CAMINHO_DESERTO, ao = x * C.dir.x + z * C.dir.z, l = x * C.lat.x + z * C.lat.z;
-    if (ao > C.ao0 + 8 && ao < C.ao1 - 8 && Math.abs(l - C.lado) < 3.2 && rng() < 0.8) return sorteio(rng, ['#cfc3a8', '#bfb39a', '#d9cdb2', '#c4b898']); // lajes da estrada
-    if (Math.hypot(ao - C.planalto.ao, (l - C.planalto.lado) * 0.7) < C.planalto.r - 12) return sorteio(rng, ['#d9c7a3', '#cdbb94', '#e0cfaa']); // planalto calcário
-    if (inc < 0.72) return Math.floor(y * 1.6) % 2 ? '#9e5a38' : '#b8714a';  // arenito em camadas
-    if (inc < 0.86) return sorteio(rng, ['#c9934e', '#b8834a']);              // sombra das dunas
-    return sorteio(rng, ['#e8c170', '#e2b964', '#edc97c', '#dfb35e']);        // areia ao sol
+    if (ao > C.ao0 + 8 && ao < C.ao1 - 8 && Math.abs(l - C.lado) < 3.2 && mancha(0.9) < 0.85) { sup(0.3, 0, 0, 0.8); return tom(['#cfc3a8', '#bfb39a', '#d9cdb2', '#c4b898'], 0.4); } // lajes da estrada
+    if (Math.hypot(ao - C.planalto.ao, (l - C.planalto.lado) * 0.7) < C.planalto.r - 12) { sup(0.4, 0, 0, 0.6); return tom(['#d9c7a3', '#cdbb94', '#e0cfaa']); } // planalto calcário
+    // areia ao sol > sombra das dunas > arenito em camadas (nos cânions), aos poucos
+    const rocha = 1 - passo(0.62, 0.76, inc), sombra = (1 - passo(0.8, 0.92, inc)) - rocha;
+    const c = CS.copy(tom(['#e8c170', '#e2b964', '#edc97c', '#dfb35e'], 1.6));
+    if (sombra > 0) c.lerp(tom(['#c9934e', '#b8834a']), sombra);
+    if (rocha > 0) c.lerp(CS2.copy(cor('#9e5a38')).lerp(cor('#b8714a'), 0.5 + 0.5 * Math.sin(y * 4.1)), rocha); // camadas do arenito
+    sup(1 - rocha, 0, 0, rocha);
+    return c;
   }
 
   // O chão do Vulcânico (a paleta do guia "Caldeira de Ignis-Vael"): basalto escuro, borda da lava
-  // incandescente, o enxofre em volta do ácido, as lajes da trilha e os campos de cinzas
-  corDoVulcao(x, z, y, inc, rng) {
-    if (y < NIVEL_AGUA + 0.05) return naBaciaAcida(x, z) ? '#4a7a1a' : '#3a1a12';
-    if (y < NIVEL_AGUA + 0.6) return naBaciaAcida(x, z) ? '#c8b02a' : sorteio(rng, ['#ff5e1a', '#c8461a', '#2a1a16']);
+  // incandescente, o enxofre em volta do ácido, as lajes da trilha e os campos de cinzas.
+  // Fase 3: o chão perto da lava esquenta (tons de brasa); a trilha continua escura e fácil de ler.
+  corDoVulcao(x, z, y, inc) {
+    if (y < NIVEL_AGUA + 0.05) { sup(0, 0, 0, 0.5); return cor(naBaciaAcida(x, z) ? '#4a7a1a' : '#3a1a12'); }
+    if (y < NIVEL_AGUA + 0.6) { sup(0, 0, 0, 0.8); return naBaciaAcida(x, z) ? cor('#c8b02a') : tom(['#ff5e1a', '#c8461a', '#2a1a16'], 0.5); }
     const C = CALDEIRA, ao = x * C.dir.x + z * C.dir.z, l = x * C.lat.x + z * C.lat.z, A = C.acido;
     const da = Math.hypot((ao - A.ao) / A.rx, (l - A.lado) / A.rz);
-    if (da < 1.25) return da < 1.05 && rng() < 0.25 ? '#d8c02a' : sorteio(rng, ['#2a2e22', '#33362a', '#c8b02a', '#2a2e22']); // enxofre
-    if (ao > C.trilha[0] + 4 && ao < C.trilha[1] - 2 && Math.abs(l) < 3.4) return sorteio(rng, ['#2a2628', '#36302f', '#221e20']); // a trilha
-    if (l < -18 && ao < 215 && ao > 135) return sorteio(rng, ['#5c5659', '#6a6467', '#4e484b', '#7a7477']);                         // campos de cinzas
-    if (inc < 0.6) return sorteio(rng, ['#1c191d', '#26222a', '#2e2a2c']);
-    return sorteio(rng, ['#2e2a2c', '#3a3436', '#24201f', '#463e3c', '#2e2a2c']);
+    if (da < 1.25) { sup(0.3, 0.3, 0, 0.5); return da < 1.05 && mancha(1.3) > 0.75 ? cor('#d8c02a') : tom(['#2a2e22', '#33362a', '#c8b02a', '#2a2e22'], 0.6); } // enxofre
+    if (ao > C.trilha[0] + 4 && ao < C.trilha[1] - 2 && Math.abs(l) < 3.4) { sup(0, 0.2, 0, 0.7); return tom(['#2a2628', '#36302f', '#221e20'], 0.5); } // a trilha
+    const rocha = 1 - passo(0.52, 0.66, inc);
+    const c = CS.copy(tom(['#2e2a2c', '#3a3436', '#24201f', '#463e3c', '#2e2a2c']));
+    if (rocha > 0) c.lerp(tom(['#1c191d', '#26222a', '#2e2a2c']), rocha);
+    // campos de cinzas (antes um retângulo de borda reta): a borda agora é irregular e se mistura com o basalto
+    const nb = 5 * ruido(x / 9, z / 9, 0x7c1);
+    const cinza = passo(-13, -21, l + nb) * passo(131, 140, ao + nb) * passo(219, 210, ao - nb) * (1 - rocha);
+    if (cinza > 0) c.lerp(tom(['#5c5659', '#6a6467', '#4e484b', '#7a7477']), cinza);
+    sup(0.5 * cinza, 0.3 + 0.2 * cinza, 0, (0.6 + 0.4 * rocha) * (1 - cinza));
+    const q = this.calorDaLava(x, z, y);
+    if (q > 0) c.lerp(CS2.copy(cor('#4a2018')).lerp(cor('#8a3416'), q * q), q * 0.6);
+    return c;
+  }
+  // 0 longe da lava ... 1 bem na beira (olha a altura do chão em volta: lava = abaixo do nível da água)
+  calorDaLava(x, z, y = -99) {
+    if (y > NIVEL_AGUA + 2.5) return 0; // bem acima da lava: não precisa olhar em volta
+    let q = 0;
+    for (let k = 0; k < 8; k++) {
+      const a = k * 0.785 + 0.3, r = k & 1 ? 4.2 : 2.2;
+      const xx = x + Math.cos(a) * r, zz = z + Math.sin(a) * r;
+      if (alturaEm(xx, zz) < NIVEL_AGUA + 0.05 && !naBaciaAcida(xx, zz)) q = Math.max(q, r < 3 ? 1 : 0.35);
+    }
+    return q;
   }
 
   // O chão do Arquipélago (o guia "Marés de Safira"): canais azul-safira, rasa turquesa e esmeralda,
-  // praia de areia marfim, falésia de calcário dourado e mata tropical no alto das ilhas
-  corDoArquipelago(y, inc, rng) {
-    if (y < FUNDO) return sorteio(rng, ['#0d2f63', '#0a2a5a', '#10366e']);           // funda (não dá para andar): azul-safira bem escuro
-    if (y < -0.85) return sorteio(rng, ['#2fa8b8', '#34b0c0', '#2a9cb0']);
-    if (y < NIVEL_AGUA - 0.1) return sorteio(rng, ['#5fd8c8', '#6ae0cc', '#58d0c4', '#7ae8d4']);
-    if (y < NIVEL_AGUA + 0.5) return sorteio(rng, ['#f2e6c8', '#ece0c0', '#f6ecd2']);
-    if (inc < 0.6) return sorteio(rng, ['#d9c28a', '#cdb47a', '#e2cc96']);
-    if (y < 1.3) return sorteio(rng, ['#f2e6c8', '#ece0c0', '#e8dab8', '#f6ecd2']);
-    return sorteio(rng, ['#3a8a3a', '#4a9a3e', '#2f7a34', '#58a844']);
+  // praia de areia marfim, falésia de calcário dourado e mata tropical no alto das ilhas.
+  // Fase 3: as faixas (funda > rasa > molhada > praia > mata) passam umas para as outras aos poucos.
+  corDoArquipelago(x, z, y, inc) {
+    if (y < FUNDO) { sup(0, 0, 0, 0); return tom(['#0d2f63', '#0a2a5a', '#10366e']); }       // funda (não dá para andar)
+    if (y < -0.85) { sup(0.5, 0, 0, 0); return CS.copy(tom(['#2fa8b8', '#34b0c0', '#2a9cb0'])).lerp(tom(['#5fd8c8', '#6ae0cc', '#58d0c4']), passo(-1.2, -0.85, y)); }
+    if (y < NIVEL_AGUA - 0.1) { sup(0.8, 0, 0, 0); return tom(['#5fd8c8', '#6ae0cc', '#58d0c4', '#7ae8d4']); }
+    const rocha = 1 - passo(0.52, 0.66, inc);
+    const mata = passo(1.15, 1.45, y + 0.25 * ruido(x / 6, z / 6, 0x3a1)) * (1 - rocha);
+    const c = CS.copy(tom(['#f2e6c8', '#ece0c0', '#e8dab8', '#f6ecd2']));
+    if (mata > 0) c.lerp(tom(['#3a8a3a', '#4a9a3e', '#2f7a34', '#58a844']), mata);
+    if (rocha > 0) c.lerp(tom(['#d9c28a', '#cdb47a', '#e2cc96']), rocha);
+    sup(1 - mata - rocha, mata, 0, rocha);
+    return molhado(c, y);
   }
 
   // ---------- água e lava ----------
@@ -550,7 +635,7 @@ export class Chunks {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), p = new THREE.Vector3();
     for (const [m, lista] of grupos) {
       let total = 0;
-      for (const r of lista) total += semIndice(GEO[r.t]).attributes.position.count;
+      for (const r of lista) total += DT.formaDe(r, GEO).attributes.position.count; // Fase 3: pedras e copas com 6 formatos (detalhes.js)
       const pos = new Float32Array(total * 3), cor = new Float32Array(total * 3), cen = m === 'base_d' ? new Float32Array(total * 3) : null, furo = new Float32Array(total);
       let o = 0;
       for (const r of lista) {
@@ -558,7 +643,7 @@ export class Chunks {
         e.set(r.rx, r.ry, r.rz, r.o ? 'YXZ' : 'XYZ');
         m4.compose(v.set(r.x, r.y, r.z), q.setFromEuler(e), s.set(r.sx, r.sy, r.sz));
         c3.set(r.cor || '#ffffff');
-        const a = semIndice(GEO[r.t]).attributes.position;
+        const a = DT.formaDe(r, GEO).attributes.position;
         for (let k = 0; k < a.count; k++, o++) {
           p.fromBufferAttribute(a, k).applyMatrix4(m4);
           pos[o * 3] = p.x; pos[o * 3 + 1] = p.y; pos[o * 3 + 2] = p.z;
@@ -593,13 +678,7 @@ export class Chunks {
 
   // Um ponto do chunk pode ganhar um objeto?
   livre(x, z) {
-    const dc = Math.hypot(x, z);
-    if (dc < 13 || dc > RAIO_MUNDO - 3) return false;
-    for (const t of TRACADOS) if (t.reservado(x, z)) return false;
-    { const e = naEstradaReal(x, z); if (e.dentro && e.lat < ESTRADA.largura + 2.5) return false; } // a Estrada Real fica livre
-    for (const r of RESERVAS) if (Math.hypot(x - r.x, z - r.z) < r.r) return false;
-    if (DS.reservadoDeserto(x, z) || VU.reservadoVulcao(x, z)) return false; // o caminho e os lugares do Deserto se decoram sozinhos
-    for (const r of this.m.reservas) if (Math.hypot(x - r.x, z - r.z) < r.r) return false;
+    if (this.reservado(x, z)) return false;
     const h = alturaEm(x, z);
     if (h < NIVEL_AGUA + 0.35 || geloEm(x, z)) return false;
     // penhasco: sem objeto (senão a árvore fica enfiada na ladeira)
@@ -608,6 +687,17 @@ export class Chunks {
     // peças fixas (fonte, dungeons, Floresta)
     return !this.m.grade.cada(x, z, 1.2, (o) => o.fixo && Math.hypot(x - o.x, z - o.z) < o.r + 1.2);
   }
+  // Lugares que nunca ganham objeto (Reino, dungeons, estrada, reservas, lugares únicos dos biomas). Não olha a altura.
+  reservado(x, z) {
+    const dc = Math.hypot(x, z);
+    if (dc < 13 || dc > RAIO_MUNDO - 3) return true;
+    for (const t of TRACADOS) if (t.reservado(x, z)) return true;
+    { const e = naEstradaReal(x, z); if (e.dentro && e.lat < ESTRADA.largura + 2.5) return true; } // a Estrada Real fica livre
+    for (const r of RESERVAS) if (Math.hypot(x - r.x, z - r.z) < r.r) return true;
+    if (DS.reservadoDeserto(x, z) || VU.reservadoVulcao(x, z)) return true; // o caminho e os lugares do Deserto se decoram sozinhos
+    for (const r of this.m.reservas) if (Math.hypot(x - r.x, z - r.z) < r.r) return true;
+    return false;
+  }
 
   // Monta a lista de objetos do chunk (e os obstáculos). Sempre igual para o mesmo chunk.
   decorar(cx, cz) {
@@ -615,7 +705,7 @@ export class Chunks {
     const recs = [], obst = [];
     const add = (t, m, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, cor = null, p = false) => recs.push({ t, m, x, y, z, sx, sy, sz, rx, ry, rz, cor, p });
     const ob = (x, z, r) => obst.push({ x, z, r });
-    const k = { add, ob, rng, recs };
+    const k = { add, ob, rng, recs, obst };
     for (const p of POIS) if (Math.floor(p.x / T) === cx && Math.floor(p.z / T) === cz) this.pontoDeInteresse(p, k);
     const G = 8, cel = T / G, dq = this.q.densidade;
     for (let a = 0; a < G; a++) for (let b = 0; b < G; b++) {
@@ -636,7 +726,63 @@ export class Chunks {
       else if (id === 'agua' && r2 > 0.9) this.pecaFloresta(AR.conchinha, x, z, 0.8 + esc * 0.4, k, 0, 0.2, true);
       else if (id === 'raio' && r2 > 0.9) { if (esc < 0.6) this.capimSeco(x, z, k); else this.montinhoNeve(x, z, k); }
     }
+    this.detalhesFase3(cx, cz, k); // Fase 3 gráfica: peças novas (com outro sorteio: o de cima continua igual)
     return { recs, obst };
+  }
+
+  // ---------- Fase 3 gráfica: as peças novas de cada bioma (detalhes.js) ----------
+  // Uma grade de 6 x 6 pontos por chunk, com um sorteio PRÓPRIO (outra semente): as árvores, pedras e obstáculos
+  // de antes não mudam de lugar. Cada ponto sempre faz os mesmos 3 sorteios (o resultado não depende do que nasce).
+  // Peças grandes (bloqueiam) só no meio do bioma e longe dos obstáculos que já existem; as pequenas somem de longe (LOD).
+  detalhesFase3(cx, cz, k) {
+    const rng = aleatorio(semente3(SEMENTE ^ 0x3f3a1d, cx, cz));
+    const G = 6, cel = T / G, dq = this.q.densidade, pequenas = this.nomeQ !== 'fraco'; // o Fraco não ganha as peças pequenas novas
+    const longe = (x, z, d) => { for (const o of k.obst) if (Math.hypot(x - o.x, z - o.z) < o.r + d) return false; return true; };
+    for (let a = 0; a < G; a++) for (let b = 0; b < G; b++) {
+      const x = (cx * G + a + 0.1 + rng() * 0.8) * cel, z = (cz * G + b + 0.1 + rng() * 0.8) * cel;
+      const r1 = rng() / dq, e = 0.8 + rng() * 0.5;
+      if (r1 > 0.6) continue;
+      const P = pesosEm(x, z);
+      let im = 0; for (let i = 1; i < N_PESOS; i++) if (P[i] > P[im]) im = i;
+      const id = idDoPeso(im), meio = P[im] > 0.75;
+      // Arquipélago: rochas na beira do mar (onde a água é rasa ou a areia molhada)
+      if (id === 'agua') {
+        const h = alturaEm(x, z);
+        if (h > NIVEL_AGUA - 0.45 && h < NIVEL_AGUA + 0.3) {
+          if (r1 < 0.2 && meio && !this.reservado(x, z) && longe(x, z, 2)) this.peca3(DT.rochaCosteira, x, z, e, k, e > 1.05 ? 0.9 : 0, 0.6, false, 41);
+          continue;
+        }
+      }
+      if (!this.livre(x, z)) continue;
+      if (id === 'planta') {
+        if (r1 < 0.05 && meio && longe(x, z, 2.6)) this.peca3(DT.pinheiroMata, x, z, e, k, 0.45, 0.4, false, 42);
+        else if (r1 < 0.09 && meio && longe(x, z, 3)) { this.peca3(DT.arvoreCachos, x, z, e, k, 0.55, 0.4, false, 43); this.peca3(DT.raizes, x, z, e, k, 0, 0.3, true, 44); }
+        else if (r1 < 0.12 && longe(x, z, 1)) this.peca3(DT.tocoCogumelos, x, z, e, k, 0.4, 0.4, false, 45);
+        else if (r1 < 0.26 && pequenas) this.peca3(DT.moita, x, z, e * 0.8, k, 0, 0.4, true, 46);
+        else if (r1 < 0.36 && pequenas) this.peca3((ad, r, ...q) => DT.seixos(ad, r, ...q, ['#7a8489', '#6a7479', '#8a9094']), x, z, e, k, 0, 0.3, true, 47);
+      } else if (id === 'terra') {
+        const ladeira = Math.abs(alturaEm(x + 1.5, z) - alturaEm(x - 1.5, z)) + Math.abs(alturaEm(x, z + 1.5) - alturaEm(x, z - 1.5)) > 0.9;
+        if (ladeira && r1 < 0.35) this.peca3(DS.pedraArenito, x, z, 0.4 + e * 0.35, k, 0, 0.5, true, 48); // pedras na passagem da areia para a rocha
+        else if (r1 < 0.06 && meio && longe(x, z, 1.5)) this.peca3(DT.euforbia, x, z, e, k, 0.35, 0.3, false, 49);
+        else if (r1 < 0.1 && meio && longe(x, z, 1.5)) this.peca3(DT.tamareiraAna, x, z, e, k, 0.35, 0.3, false, 50);
+        else if (r1 < 0.115 && pequenas) this.peca3(DT.cranio, x, z, 1, k, 0, 0.3, true, 51);
+        else if (r1 < 0.38 && pequenas) this.peca3((ad, r, ...q) => DT.seixos(ad, r, ...q, ['#efe8da', '#d8cfbd', '#c9b89a']), x, z, e, k, 0, 0.3, true, 52);
+      } else if (id === 'fogo') {
+        const plano = Math.abs(alturaEm(x + 1, z) - alturaEm(x - 1, z)) + Math.abs(alturaEm(x, z + 1) - alturaEm(x, z - 1)) < 0.35;
+        if (plano && r1 < (this.calorDaLava(x, z) > 0 ? 0.35 : 0.12)) DT.rachadura(this.addForno(k, x, z, true), DT.sorteioDe(x, z, 53), x, z, e, alturaEm);
+        else if (r1 < 0.3 && pequenas) this.peca3((ad, r, ...q) => DT.seixos(ad, r, ...q, ['#1c191d', '#2a2426', '#3a3436', '#161214']), x, z, e, k, 0, 0.3, true, 54);
+        else if (r1 < 0.33 && meio && longe(x, z, 1.5)) this.pedra(x, z, 0.8 + e * 0.6, '#2a2426', { ...k, rng: DT.sorteioDe(x, z, 55) });
+      } else if (id === 'raio') {
+        const beira = geloEm(x + 2.2, z) || geloEm(x - 2.2, z) || geloEm(x, z + 2.2) || geloEm(x, z - 2.2);
+        if (beira && r1 < 0.6 && pequenas) this.peca3(DT.lascasGelo, x, z, e, k, 0, 0.3, true, 56);
+        else if (r1 < 0.06 && pequenas) this.peca3(DT.arbustoGelado, x, z, e, k, 0, 0.3, true, 57);
+        else if (r1 < 0.12 && meio && longe(x, z, 1.5)) this.peca3(DT.pinheiroJovem, x, z, e, k, 0.35, 0.3, false, 58);
+        else if (r1 < 0.26 && pequenas) this.peca3((ad, r, ...q) => DT.seixos(ad, r, ...q, ['#4a5868', '#5a6878', '#6e7c8c']), x, z, e * 1.3, k, 0, 0.3, true, 59);
+      } else if (id === 'agua') {
+        if (alturaEm(x, z) > 1.3) { if (r1 < 0.14 && pequenas) this.peca3((ad, r, ...q) => DT.moita(ad, r, ...q, ['#2f7a34', '#3a8a3a', '#4a9a3e']), x, z, e * 0.8, k, 0, 0.4, true, 60); }
+        else if (r1 < 0.26 && pequenas) this.peca3((ad, r, ...q) => DT.seixos(ad, r, ...q, ['#f4ece0', '#e8d8c0', '#d8c0a0', '#f0c8c0']), x, z, e, k, 0, 0.3, true, 61);
+      }
+    }
   }
 
   // Chão onde o objeto encosta (o ponto mais baixo em volta: nada fica flutuando na ladeira)
@@ -654,18 +800,20 @@ export class Chunks {
         return;
       case 'planta': { // Floresta: "Mata de Véu-Âmbar" (o guia do Lâmina; as peças ficam em biomas/floresta.js)
         const perto = lagoEm(x, z, 10);
-        if (r3 < 0.3) this.pecaFloresta(FL.carvalhoVeu, x, z, 0.4 + esc * 0.15, k, 1.1, 0.5);
-        else if (r3 < 0.5) this.pecaFloresta(perto ? FL.salgueiro : FL.freixoOco, x, z, perto ? 0.8 + esc * 0.4 : 0.6 + esc * 0.25, k, perto ? 0.7 : 0.45, 0.4);
-        else if (r3 < 0.62) this.pecaFloresta(FL.salgueiro, x, z, 0.8 + esc * 0.3, k, 0.7, 0.4);
+        if (r3 < 0.3) this.pecaFloresta(FL.carvalhoVeu, x, z, 0.4 + esc * 0.15, k, 1.1, 0.5, false, true);
+        else if (r3 < 0.5) this.pecaFloresta(perto ? FL.salgueiro : FL.freixoOco, x, z, perto ? 0.8 + esc * 0.4 : 0.6 + esc * 0.25, k, perto ? 0.7 : 0.45, 0.4, false, true);
+        else if (r3 < 0.62) this.pecaFloresta(FL.salgueiro, x, z, 0.8 + esc * 0.3, k, 0.7, 0.4, false, true);
         else if (r3 < 0.8) { this.pecaFloresta(FL.samambaia, x, z, 0.8 + esc * 0.5, k, 0, 0.3, true); if (esc < 0.5) this.pecaFloresta(FL.samambaia, x + 1.2, z + 0.6, 0.7, k, 0, 0.3, true); }
         else if (r3 < 0.88) this.pecaFloresta(FL.pedraMusgo, x, z, 0.7 + esc * 0.6, k, 1, 0.6);
         else if (r3 < 0.94) this.pecaFloresta(FL.cogumelos, x, z, 0.8 + esc * 0.5, k, 0, 0.3, true);
         else if (r3 < 0.97) this.pecaFloresta(FL.fungoTambor, x, z, 0.8 + esc * 0.4, k, 0, 0.3, true);
         else { this.pecaFloresta(FL.troncoCaido, x, z, 0.8, k, 0, 0.3); k.ob(x, z, 1.2); }
+        // Fase 3: raízes no pé de metade das árvores (fora da corrente de "else if" acima, para não mudar o sorteio)
+        if (r3 < 0.62 && DT.hash2(x, z, 22) < 0.5) this.peca3(DT.raizes, x, z, 1, k, 0, 0.3, true, 21);
         return;
       }
       case 'terra': // Deserto: "Areias de Djeser-Ra" (o guia do Lâmina; sem cactos, que não existem no Egito)
-        if (r3 < 0.18) this.pecaFloresta(DS.acacia, x, z, 0.8 + esc * 0.5, k, 0.35, 0.3);
+        if (r3 < 0.18) this.pecaFloresta(DS.acacia, x, z, 0.8 + esc * 0.5, k, 0.35, 0.3, false, true);
         else if (r3 < 0.55) this.pecaFloresta(DS.tufoSeco, x, z, 0.8 + esc * 0.6, k, 0, 0.3, true);
         else if (r3 < 0.78) this.pecaFloresta(DS.pedraArenito, x, z, esc < 0.2 ? 1.6 + esc * 4 : 0.5 + esc * 1.2, k, 0.7, 0.5);
         else if (r3 < 0.92) this.pecaFloresta(DS.fragmento, x, z, 1, k, 0.6, 0.5);
@@ -681,7 +829,7 @@ export class Chunks {
       case 'fogo': // Vulcânico: "Caldeira de Ignis-Vael" (o guia do Lâmina; as peças ficam em biomas/vulcao.js)
         if (r3 < 0.24) this.pecaFloresta(VU.basaltoColunas, x, z, 0.6 + esc * 0.7, k, 1.2, 0.5);
         else if (r3 < 0.4) this.pecaFloresta(VU.obsidiana, x, z, 0.6 + esc * 0.6, k, 0.7, 0.4);
-        else if (r3 < 0.56) this.pecaFloresta((add, rr, ...a) => VU.arvoreBrasa(add, rr, ...a, esc < 0.5), x, z, 0.7 + esc * 0.5, k, 0.5, 0.3);
+        else if (r3 < 0.56) this.pecaFloresta((add, rr, ...a) => VU.arvoreBrasa(add, rr, ...a, esc < 0.5), x, z, 0.7 + esc * 0.5, k, 0.5, 0.3, false, true);
         else if (r3 < 0.68) this.pecaFloresta(VU.ignita, x, z, 0.7 + esc * 0.5, k, 0.6, 0.4);
         else if (r3 < 0.78) this.pecaFloresta(VU.cristaisEnxofre, x, z, 0.6 + esc * 0.5, k, 0.5, 0.3);
         else if (r3 < 0.88) this.pecaFloresta(VU.petrificado, x, z, 0.7, k, 0.5, 0.4);
@@ -689,15 +837,15 @@ export class Chunks {
         return;
       case 'agua': { // ilhas do Arquipélago: "Marés de Safira" (o guia do Lâmina; as peças ficam em biomas/arquipelago.js)
         if (alturaEm(x, z) < 1.3) { // a praia
-          if (r3 < 0.5) this.pecaFloresta(AR.coqueiro, x, z, 0.8 + esc * 0.4, k, 0.4, 0.3);
-          else if (r3 < 0.65) this.pecaFloresta(AR.amendoeira, x, z, 0.9, k, 0.6, 0.4);
+          if (r3 < 0.5) this.pecaFloresta(AR.coqueiro, x, z, 0.8 + esc * 0.4, k, 0.4, 0.3, false, true);
+          else if (r3 < 0.65) this.pecaFloresta(AR.amendoeira, x, z, 0.9, k, 0.6, 0.4, false, true);
           else if (r3 < 0.85) this.pecaFloresta(AR.flores, x, z, 0.8 + esc * 0.3, k, 0, 0.4, true);
           else this.pecaFloresta(AR.pedraCalcaria, x, z, 0.8 + esc, k, 0.6, 0.4);
         } else { // o alto da ilha: a mata tropical
-          if (r3 < 0.3) this.pecaFloresta(AR.bananeira, x, z, 1, k, 0.4, 0.3);
+          if (r3 < 0.3) this.pecaFloresta(AR.bananeira, x, z, 1, k, 0.4, 0.3, false, true);
           else if (r3 < 0.5) this.pecaFloresta(AR.samambaiaTropical, x, z, 1.1, k, 0, 0.3, true);
           else if (r3 < 0.65) this.pecaFloresta(AR.bambu, x, z, 1, k, 0.5, 0.3);
-          else if (r3 < 0.85) this.pecaFloresta(AR.coqueiro, x, z, 1, k, 0.4, 0.3);
+          else if (r3 < 0.85) this.pecaFloresta(AR.coqueiro, x, z, 1, k, 0.4, 0.3, false, true);
           else this.pecaFloresta(AR.flores, x, z, 1, k, 0, 0.4, true);
         }
         return;
@@ -707,10 +855,21 @@ export class Chunks {
 
   // Uma peça do Forno (biomas/) dentro do chunk: ob = raio do obstáculo (× tamanho), pe = raio para achar o chão,
   // pequena = some de longe (LOD)
-  pecaFloresta(fn, x, z, e, k, ob, pe, pequena = false) {
+  // variar (Fase 3): a árvore fica um pouco mais alta/baixa e larga/fina, pela posição (detalhes.js; não usa o sorteio)
+  pecaFloresta(fn, x, z, e, k, ob, pe, pequena = false, variar = false) {
     const y = this.pe(x, z, pe * e);
-    fn((g, tipo, ...a) => { k.add('u_' + g, TIPO_MAT[tipo], ...a.slice(0, 9), TIPO_COR[tipo] || a[9] || null, pequena || !!a[10]); const rc = k.recs[k.recs.length - 1]; rc.o = 1; if (tipo === 'p') { rc.cx = a[11] ?? x; rc.cz = a[12] ?? z; } }, k.rng, x, y, z, e);
+    let add = this.addForno(k, x, z, pequena);
+    if (variar) { const f = DT.formaDaArvore(x, z); add = DT.addDeformado(add, x, y, z, f.fx, f.fy); }
+    fn(add, k.rng, x, y, z, e);
     if (ob) k.ob(x, z, ob * e);
+  }
+  // o "add" das peças dos biomas (forma, tipo, ...) -> a lista do chunk
+  addForno(k, x, z, pequena = false) {
+    return (g, tipo, ...a) => { k.add('u_' + g, TIPO_MAT[tipo], ...a.slice(0, 9), TIPO_COR[tipo] || a[9] || null, pequena || !!a[10]); const rc = k.recs[k.recs.length - 1]; rc.o = 1; if (tipo === 'p') { rc.cx = a[11] ?? x; rc.cz = a[12] ?? z; } };
+  }
+  // Uma peça nova da Fase 3 (detalhes.js) com o sorteio PRÓPRIO dela (s = qual sorteio), sem tocar no sorteio do chunk
+  peca3(fn, x, z, e, k, ob, pe, pequena = false, s = 0) {
+    this.pecaFloresta((ad, _rng, ...a) => fn(ad, DT.sorteioDe(x, z, s), ...a), x, z, e, k, ob, pe, pequena);
   }
 
   arvore(x, z, e, cor, { add, ob, rng }) {
@@ -774,7 +933,8 @@ export class Chunks {
   // Pinheiro carregado de neve (70% com muita neve, 30% com pouca)
   pinheiroGelo(x, z, e, k) {
     const y = this.pe(x, z, 0.3 * e), ry = k.rng() * 6.28, pesado = k.rng() < 0.7;
-    pinheiroNevado((g, _t, ...a) => k.add(g === 'pinho' ? 'cone' : g, 'base', ...a), x, y, z, e * 0.95, ry, pesado);
+    const f = DT.formaDaArvore(x, z); // Fase 3: cada pinheiro com um formato (mais fino, mais largo, mais alto)
+    pinheiroNevado(DT.addDeformado((g, _t, ...a) => k.add(g === 'pinho' ? 'cone' : g, 'base', ...a), x, y, z, f.fx * (0.92 + 0.16 * DT.hash2(x, z, 13)), f.fy * 1.05), x, y, z, e * 0.95, ry, pesado);
     k.ob(x, z, 0.6 * e);
   }
   // Árvore morta congelada: galhos secos com neve por cima
@@ -789,12 +949,14 @@ export class Chunks {
     ob(x, z, 0.35 * e);
   }
   // Rocha escura com neve por cima: 20%, 50% ou 80% de neve
-  rochaNevada(x, z, e, { add, ob, rng }) {
+  rochaNevada(x, z, e, k) {
+    const { add, ob, rng } = k;
     const y = this.pe(x, z, 0.5 * e), nv = rng();
     add('pedra', 'base', x, y + 0.25 * e, z, 1.2 * e, 0.85 * e, 1.1 * e, rng(), rng() * 6, rng() * 0.3, rng() < 0.5 ? PAL_GELO.rocha : PAL_GELO.rocha2);
     const s = nv < 0.3 ? 0.55 : nv < 0.7 ? 0.85 : 1.05;
     add('pedra', 'base', x, y + (0.55 + 0.1 * s) * e, z, 1.15 * s * e, 0.28 * e, 1.05 * s * e, 0, rng() * 6, 0, PAL_GELO.neve);
     if (nv > 0.7) add('pedra', 'base', x + 0.5 * e, y + 0.05, z, 1.3 * e, 0.35 * e, 1 * e, 0, rng() * 6, 0, PAL_GELO.neve2);
+    if (e > 1.25) DT.pingentes(this.addForno(k, x, z, true), DT.sorteioDe(x, z, 31), x, y + (0.5 + 0.1 * s) * e, z, 0.85 * s * e); // Fase 3: pingentes de gelo
     ob(x, z, 0.75 * e);
   }
   // Monte de neve grande (deriva de neve: dá para passar por cima)

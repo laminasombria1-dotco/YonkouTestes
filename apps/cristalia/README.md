@@ -730,7 +730,7 @@ A primeira evolução visual do mundo 3D, **sem mexer na forma do mapa** (a gera
 - **Pôr do sol e amanhecer:** o horizonte e a névoa ganham um tom quente (`PONENTE`); a mistura dia/noite agora é feita em sRGB (o meio do caminho não fica cinza).
 - **Luz:** a direção da luz mistura a de sempre com a do sol (de dia) ou da lua (de noite), então as faces mudam de sombra ao longo do dia (`mexerSol`). De dia, um pouco menos luz do céu e mais do sol (mais contraste). Os valores do ciclo estão em `atualizarCeu`.
 - **Tone mapping `NeutralToneMapping`** (`main.js`): segura o branco estourado (neve, paredes claras) **sem mudar as cores**. Foi testado contra `ACESFilmic` (muda a paleta: deserto mais vermelho, grama amarelada) e `AgX` (desbota tudo); o sol, a lua e o céu ficam de fora (`toneMapped: false`).
-- **Cores do chão** (`js/mapa/tons.js`, usado em `criarChao`): cada vértice ganha manchas de ~15 m, regiões mais quentes ou frias, grão fino e um gradiente com a altura; na **fronteira entre biomas** a cor é puxada para a média dos vizinhos (transição mais suave). Tudo depende só da posição e da **semente do mapa**: o mesmo mapa sai sempre igual.
+- **Cores do chão** (`js/mapa/tons.js`, usado em `criarChao`): cada vértice ganha manchas de ~15 m, regiões mais quentes ou frias, grão fino e um gradiente com a altura; na **fronteira entre biomas** a cor é puxada para a média dos vizinhos (transição mais suave; na Fase 3 isso virou a mistura das cores dos biomas em `corDoSolo`). Tudo depende só da posição e da **semente do mapa**: o mesmo mapa sai sempre igual.
 - **Oclusão de ambiente assada** (só cor nos vértices, nada em tempo real): o **chão fica mais escuro debaixo das árvores e em volta de pedras e cactos** (`sombraDeContato`); o **pé das árvores e das pedras** e a parte de baixo de cada peça ficam mais escuros, e cada grupo de árvores tem um tom um pouco diferente (`criarObjetos`); o **pé das paredes e dos beirais das construções** do Reino e das vilas também (`assar`, `reino.js`). Peças que brilham (cristais, lava, âmbar) não escurecem.
 - **Água com profundidade** (`PAL_AGUA`, `criarLiquidos`): espuma clara na margem, rasa clara e funda escura, por vértice, em cada tipo de água (lagos, Floresta, oásis, Arquipélago).
 - **Peso:** +3 desenhos (céu, sol, lua), +2 programas de shader e ~230 triângulos; o custo de montar cada chunk não mudou (~2 ms).
@@ -757,6 +757,34 @@ Grama, capim alto, flores, arbustos e plantas pequenas, com vento. Tudo em `js/m
 - **Vento** (`materialVegetacao`, `onBeforeCompile` do `MeshLambertMaterial`): só a ponta se mexe (poucos cm), com duas ondas de velocidades diferentes. Um `uniform` de tempo para todos os chunks (`UNI_VEG`, atualizado em `chunks.animar`). Fraco não tem a conta no shader.
 - **Para testar:** `__jogo.mundo.chunks.vegetacao = false; __jogo.mundo.chunks.recarregar()` desliga (para comparar). `chunks.info()` mostra `tufos` e `triangulos`. `listarVegetacao(ch, cfg, oclusores, mundo)` devolve as posições sem criar nada 3D.
 - **Medido** (Chromium com renderização por software; só serve para comparar chamadas de desenho e triângulos, **não é FPS de celular**; mesmas 6 cenas, `renderer.info`, contra a `main` anterior): Fraco +0,4 a +3,6 mil triângulos (+1 a +10%) e +3 a +6 desenhos; Médio +0,3 a +11,5 mil (+1 a +15%) e +1 a +6 desenhos; Forte +1,8 a +45 mil (+2 a +27%) e +5 a +13 desenhos (a Floresta é o pior caso). Montar a vegetação custa de ~1 ms (Fraco) a ~4 ms (Forte, chunk bem denso) a mais por chunk neste PC.
+
+## Gráficos: Fase 3 (chão dos biomas e variedade)
+
+O chão de cada bioma mais rico e menos repetitivo, **sem mudar o mapa**: o relevo, a colisão, os biomas e o lugar de cada árvore, pedra e obstáculo de antes são os mesmos (testado: os obstáculos e o sorteio de cada objeto saem idênticos aos da versão anterior, em 139 chunks). Código novo em `js/mapa/solo.js` (o chão) e `js/mapa/detalhes.js` (as peças); os ganchos ficam no `chunks.js` e o bloco `solo` de cada perfil no `config.js`.
+
+- **Chão sem xadrez** (`corDoSolo` no `chunks.js`, `tom` e `mancha` no `solo.js`): antes cada triângulo sorteava a sua cor; agora a cor é calculada em cada **ponto da grade** por manchas suaves de ruído (as mesmas paletas do guia de cada bioma). Os vizinhos dividem os pontos: a cor muda aos poucos e não há emenda entre chunks. As faixas por inclinação (neve > ardósia > rocha, areia > sombra da duna > arenito em camadas, musgo > ladeira > pedra) se misturam em vez de trocar de repente.
+- **Fronteiras naturais:** na divisa entre biomas as cores dos dois se **misturam** (antes cada triângulo sorteava um bioma e ficava pontilhado), com uma borda irregular feita de ruído. Corrigido: as dunas na divisa Deserto–Arquipélago ganhavam triângulos verde-vivos da mata tropical; e os campos de cinzas do Vulcânico, que eram um retângulo de borda reta, agora têm borda irregular.
+- **Luz do chão:** a normal de cada ponta mistura a face do triângulo (o facetado low poly, `FACETA` = 0,4) com a direção do relevo em volta. O relevo continua o mesmo; só a luz fica mais macia.
+- **Margens e detalhes no chão:** areia e terra molhadas mais escuras perto da água; geada azul-clara em volta dos lagos congelados do Gelo; o basalto perto da lava esquenta (tons de brasa, `calorDaLava`); manchas de terra batida e folhas na Floresta; no Arquipélago a passagem funda > rasa > areia molhada > praia > mata é suave.
+- **Textura de detalhe procedural** (`texturaDetalhe` e `materialChao` no `solo.js`): uma imagem de 256 × 256 **criada por código** ao abrir o jogo (nada é baixado) com 4 grãos, um por canal: areia ondulada (as ondinhas do vento), grama/terra, neve fofa e rocha rachada. Cada ponto do chão diz quanto quer de cada grão (o atributo `sup`, escolhido pelo bioma e pela inclinação). O grão só muda o brilho (mais no chão escuro, como o basalto) e some entre 26 e 60 m. Continua 1 material e 1 desenho por chunk.
+  | | Fraco | Médio | Forte |
+  |---|---|---|---|
+  | textura de detalhe | não | 1 camada | 2 camadas (a 2ª, maior, faz manchas de longe) |
+  | peças pequenas novas (pedrinhas, moitas, crânio, lascas, arbustos de geada) | não | sim | sim (com a densidade do perfil) |
+- **Variedade de formas** (`formaDe` no `detalhes.js`): pedras, copas e montinhos têm **6 formatos** (a mesma forma com os pontos empurrados por um ruído, a base mais reta), criados uma vez e usados por todos os chunks (mesmo número de triângulos). Cada árvore também fica um pouco mais alta/baixa e larga/fina (`formaDaArvore`), e cada pinheiro do Gelo tem um formato.
+- **Peças novas por bioma** (todas juntadas nas malhas que o chunk já tem):
+  - **Floresta:** pinheiro-da-mata (galhos em camadas caídas), árvore de copa em cachos, toco com cogumelos, raízes no pé de metade das árvores, moitas, pedrinhas. Cores na paleta escura da Mata de Véu-Âmbar.
+  - **Deserto:** eufórbia-candelabro e tamareira-anã (plantas africanas: combinam com o Egito, **sem cactos**), crânio raro, pedrinhas claras e pedras de arenito na passagem da areia para a rocha.
+  - **Vulcânico:** rachaduras com lava (mais perto dos rios de lava; nunca na trilha nem nas áreas reservadas), pedrinhas de obsidiana, blocos de basalto.
+  - **Gelo:** arbustos de galhos com geada, lascas de gelo na beira dos lagos congelados, pingentes nas rochas nevadas grandes, pinheiro jovem.
+  - **Arquipélago:** rochas na beira do mar (meio dentro da água rasa), conchas e pedrinhas na praia, moitas tropicais.
+  - **Colisão:** só as peças grandes bloqueiam (árvores novas, rochas grandes da costa, blocos de basalto, eufórbia, tamareira, toco, pinheiro jovem); o resto é enfeite.
+- **Regra de ouro (não mudar o mapa):** o sorteio do chunk (`rng` no `decorar`) decide onde fica cada objeto. As variações usam `hash2` (a posição) e as peças novas usam um sorteio **próprio** (`detalhesFase3`, com outra semente, depois do laço principal). Nunca chame o `rng` do chunk numa peça nova, e não coloque `if` novo no meio da corrente de `else if` do `objeto()` (isso muda qual peça nasce e o sorteio do resto do chunk).
+- **Medido** (Chromium com renderização por software no PC; serve para comparar desenhos e triângulos, **não é FPS de celular**; mesmas 7 cenas por perfil, contra a `main` anterior):
+  - triângulos na tela: Fraco +2 a +11%, **Médio +2 a +11%**, Forte +5 a +15%;
+  - malhas dos chunks carregados (desenhos): de +0 a +5 no Médio e +1 a +9 no Forte, somando todos os chunks; a textura de detalhe não acrescenta desenho;
+  - criar um chunk (mediana de 117 chunks, 3 a 5 rodadas): Médio ~3,5 → ~4,2 ms; a textura é criada uma vez ao abrir (~256 KB na placa de vídeo).
+- **Para testar:** `__jogo.mundo.chunks.definirQualidade('fraco')` (sem textura de detalhe); `chunks.info()` mostra os números; `chunks.detalhesFase3` é o laço das peças novas.
 
 ## Mapa procedural
 
@@ -1258,6 +1286,8 @@ Um golpe forte contra o alvo dá **1,5×** de dano; um golpe fraco, **0,6×**.
 | `js/biomas/clima.js` | A cor do céu, da névoa e da luz de cada bioma |
 | `js/mapa/tons.js` | Variação de cor e oclusão assada do chão e dos objetos (Fase 1 gráfica) |
 | `js/mapa/vegetacao.js` | Vegetação 3D por chunk: modelos, espécies por bioma, distribuição determinística e vento (Fase 2 gráfica) |
+| `js/mapa/solo.js` | Chão da Fase 3 gráfica: cores contínuas por ponto, os grãos de cada superfície, a textura de detalhe procedural e o material do chão por perfil |
+| `js/mapa/detalhes.js` | Fase 3 gráfica: os 6 formatos de pedras e copas, as árvores deformadas e as peças novas de cada bioma (sem usar o sorteio do mapa) |
 | `js/dungeons/dungeons.js` | As dungeons (passo 5): as entradas no mapa, o cristal flutuante, descobrir, entrar, os grupos, o portão do Rei, o Rei, o reset de 2 horas e o jogo salvo (`estado.dungeons`) |
 | `js/dungeons/lista.js` | Os números das dungeons (vagas, reset, prêmio) e as variações de cada bioma |
 | `js/dungeons/lugares.js` | Os 6 lugares possíveis das dungeons em cada bioma. Só matemática, guardada no aparelho |
