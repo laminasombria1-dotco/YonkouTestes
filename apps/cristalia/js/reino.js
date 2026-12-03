@@ -11,7 +11,7 @@
 // uma com as cores normais, uma com as peças vistas dos dois lados e uma
 // com o que brilha (janelas, poções, lanternas). A plateia é um lote só.
 // O desenho usa coordenadas "locais" do Reino: (0, 0) é o meio do platô e
-// +z aponta para o portão principal (o da Floresta). REINO.paraMundo() converte.
+// +z aponta para o portão principal (o do sul, que sai para o Arquipélago). REINO.paraMundo() converte.
 // =============================================================
 import * as THREE from 'three';
 import { REINO } from './dungeon.js';

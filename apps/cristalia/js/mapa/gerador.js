@@ -131,8 +131,8 @@ export const ESTRADAS = BIOMAS.map((b) => ({
   ang: b.ang, bioma: b.id, dir: { x: Math.cos(b.ang), z: Math.sin(b.ang) }, inicio: RAIO_REINO - 8, fim: RAIO_REINO + 38, largura: 3,
 }));
 export const ESTRADA = ESTRADAS[0]; // (medidas iguais para todas: largura, começo e fim)
-// O portão principal do Reino (a frente do castelo) é o da Floresta
-export const ANG_REINO = ESTRADAS.find((e) => e.bioma === 'planta').ang;
+// O portão principal do Reino (a frente do castelo) é o do sul, o do Arquipélago
+export const ANG_REINO = ESTRADAS.find((e) => e.bioma === 'agua').ang;
 // Onde um ponto fica em relação ao caminho mais perto: ao = ao longo (distância do centro), lat = para o lado
 const RES_ESTRADA = { ao: 0, lat: 0, dentro: false, dir: ESTRADA.dir };
 export function naEstradaReal(x, z) {

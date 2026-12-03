@@ -166,7 +166,7 @@ class ReinoCentral {
     this.centro = { x: 0, z: 0 };
     this.rChefe = RAIO_REINO;   // (nome antigo: o "platô" inteiro)
     this.h = 0.8;               // altura do platô
-    // giro do desenho do Reino: o eixo "frente" (+z do desenho) aponta para o portão principal (Floresta)
+    // giro do desenho do Reino: o eixo "frente" (+z do desenho) aponta para o portão principal (sul, Arquipélago)
     this.giro = Math.atan2(Math.cos(ANG_REINO), Math.sin(ANG_REINO));
     this.angulo = ANG_REINO;
   }
