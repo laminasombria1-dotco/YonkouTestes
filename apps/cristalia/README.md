@@ -812,7 +812,12 @@ O mundo se mexe, **sem mudar o mapa** (nenhum objeto muda de lugar e o sorteio d
   | água, lava e cachoeira se mexendo | não (como antes) | sim | sim |
   | partículas ao mesmo tempo | 40 (sem folhas) | 140 (até 12 folhas) | 300 (até 24 folhas) |
   | monstros com jeito novo e som | sim | sim | sim |
-MEDIDO_FASE4
+- **Medido** (Chromium com renderização por software no PC; compara desenhos, triângulos e tempo de processador, **não é FPS de celular**; 7 cenas × dia/noite × 3 perfis, contra a `main` anterior, sem contar os monstros, que nascem ao acaso):
+  - desenhos por quadro: **+1** em quase todas as cenas (as partículas; +1 perto da cachoeira). Algumas cenas deram menos, porque as dungeons são sorteadas a cada jogo novo;
+  - triângulos: **+0%** (o vento e a água só mexem nos pontos que já existiam);
+  - criar um chunk (mediana): 1,68 → 1,70 ms; o atributo do vento é calculado junto com os objetos;
+  - as partículas custam ~0,01 ms por quadro no Médio e ~0,03 ms no Forte (no processador do PC);
+  - memória: 3 voltas pelos 5 biomas sem crescer (geometrias voltam ao mesmo número no Reino).
 - **Regras para mexer:** cor, vento e balanço só pela posição (nada de `Math.random()` no chunk); não chame o `rng` do chunk; partícula nova vai em `TIPOS` e `DO_BIOMA` no `ambiente.js`, nunca um bicho; som novo de bioma vai no `criarCanal` do `som.js`.
 
 ## Mapa procedural
