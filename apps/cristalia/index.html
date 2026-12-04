@@ -240,6 +240,20 @@
   .menu-item.so-pc { display: none; }
   @media (hover: hover) and (pointer: fine) { .menu-item.so-pc { display: flex; } }
   #tela-teclas .caixa-menu { width: min(520px, 100%); }
+  /* Diário de exploração (js/diario.js) */
+  #tela-diario .caixa-menu { width: min(560px, 100%); text-align: left; }
+  #tela-diario h2 { text-align: center; }
+  #diario-corpo { max-height: 62vh; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 6px; }
+  #diario-corpo h3 { margin: 6px 0 0; font-family: var(--f-titulo); font-weight: 600; font-size: 1rem; color: var(--cristal); }
+  .dia-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .dia-card { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-radius: 12px; background: rgba(143, 244, 255, 0.1); border: 1px solid var(--painel-borda); text-align: center; }
+  .dia-card b { font-family: var(--f-titulo); font-size: 1.3rem; line-height: 1.1; } .dia-card b small { font-size: 0.8rem; opacity: 0.7; }
+  .dia-card span { font-size: 0.72rem; font-weight: 700; } .dia-card i { font-size: 0.66rem; font-style: normal; color: var(--creme-suave); }
+  .dia-bioma { display: grid; grid-template-columns: 1.2fr 1fr 0.7fr; gap: 6px; padding: 3px 8px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; }
+  .dia-bioma:nth-of-type(odd) { background: rgba(143, 244, 255, 0.06); }
+  .dia-det summary, .dia-insc summary { cursor: pointer; font-weight: 800; font-size: 0.88rem; padding: 3px 0; }
+  .dia-det ul { margin: 2px 0 4px 18px; padding: 0; font-size: 0.82rem; } .dia-insc p { margin: 2px 0 6px 6px; font-size: 0.82rem; color: var(--creme-suave); }
+  @media (max-width: 560px) { .dia-cards { grid-template-columns: repeat(3, 1fr); } }
   #teclas-lista { display: flex; flex-direction: column; gap: 4px; max-height: 52vh; overflow-y: auto; padding-right: 4px; text-align: left; }
   .linha-tecla { display: grid; grid-template-columns: 1fr 96px 96px; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 10px; }
   .linha-tecla:nth-child(odd) { background: rgba(143, 244, 255, 0.06); }
@@ -812,9 +826,19 @@
       <button class="menu-item principal" data-menu="continuar" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span><span class="txt"><b>Continuar jogando</b></span></button>
       <button class="menu-item" data-menu="qualidade" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 3-4 6 6M3 21h18"/></svg></span><span class="txt"><b>Qualidade: <span id="menu-qualidade">Médio</span></b><small>Toque para trocar. Fraco = mais leve</small></span></button>
       <button class="menu-item" data-menu="som" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/></svg></span><span class="txt"><b>Som ambiente: <span id="menu-som">Médio</span></b><small>Toque para trocar. Desligado = sem som</small></span></button>
+      <button class="menu-item" data-menu="diario" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11M9 8h6"/></svg></span><span class="txt"><b>Diário</b><small>Vilas, locais e descobertas</small></span></button>
       <button class="menu-item so-pc" data-menu="teclas" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg></span><span class="txt"><b>Teclas do PC</b><small>Troque as teclas de cada ação</small></span></button>
       <button class="menu-item" data-menu="inicio" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg></span><span class="txt"><b>Voltar ao início</b><small>O progresso é salvo</small></span></button>
       <button class="menu-item sair" data-menu="sair" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg></span><span class="txt"><b>Sair do jogo</b><small>O progresso é salvo</small></span></button>
+    </div>
+  </div>
+
+  <!-- Diário de exploração (js/diario.js) -->
+  <div id="tela-diario" class="sobreposicao" hidden>
+    <div class="caixa-menu">
+      <h2>Diário de exploração</h2>
+      <div id="diario-corpo"></div>
+      <button id="diario-voltar" class="menu-item principal" type="button"><span class="txt"><b>Fechar</b></span></button>
     </div>
   </div>
 

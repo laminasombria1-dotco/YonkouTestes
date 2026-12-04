@@ -22,7 +22,7 @@ const PASSO = 8;                     // a busca anda de 8 em 8 metros
 const ESPACO = 45;                   // metros entre dois lugares (até de biomas diferentes)
 
 // O que as dungeons não podem tocar: vilas, masmorras, pontos de interesse, lagos e os lugares únicos
-const EVITAR = [
+export const EVITAR = [
   ...LUGARES.map((l) => ({ x: l.x, z: l.z, r: l.r + 25 })),
   ...LUGARES.filter((l) => l.tipo === 'masmorra').map((l) => ({ x: l.x, z: l.z, r: 35 })),
   ...(FORJA_ANTIGA.lugarNoMapa ? [{ x: FORJA_ANTIGA.lugarNoMapa.x, z: FORJA_ANTIGA.lugarNoMapa.z, r: 35 }] : []),

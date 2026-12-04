@@ -442,6 +442,10 @@ export class PainelGM {
           <button class="gm-btn" type="button" data-gm="vilaProg" data-v="zerar">Zerar as vilas</button>
           <button class="gm-btn" type="button" data-gm="cofresCheios">Encher todos os cofres (saquinho)</button></div>
         <p class="gm-dica">Conquistar = como vencer o Campeão da vila pela 1ª vez (título, ouro, 1 ovo e o cofre). Os treinadores das vilas ainda vão ser feitos.</p>
+        <h3>Exploração (Fase 5: monumentos e baús)</h3>
+        <div class="gm-grade">${['raio', 'fogo', 'planta', 'agua', 'terra'].map((b) => `<button class="gm-btn" type="button" data-gm="exploIr" data-id="${b}-m0">Ir ao monumento: ${b}</button><button class="gm-btn" type="button" data-gm="exploIr" data-id="${b}-b0">Ir ao baú: ${b}</button>`).join('')}
+          <button class="gm-btn" type="button" data-gm="exploZerar">Zerar a exploração (baús e monumentos)</button></div>
+        <p class="gm-dica">Leva você a 5 m do ponto. O Diário (menu de pausa) mostra o que já foi encontrado.</p>
         <h3>Jardim e afeto</h3>
         <div class="gm-linha">
           <button class="gm-btn" type="button" data-gm="sementes">+5 sementes de cada</button>
@@ -650,6 +654,8 @@ export class PainelGM {
         else { est.vilas = {}; if (est.titulo && est.titulo !== 'Campeão do Reino') est.titulo = null; this.jogo.atualizarSaco(true); this.jogo.aviso('GM: vilas zeradas (sem títulos nem cofres das vilas).'); }
         this.jogo.salvar(); break;
       }
+      case 'exploIr': { const p = this.mundo.exploracao.ponto(d.id); if (!p) break; this.mundo.masmorras.resetar(); this.teleportar(p.x + Math.sin(p.ang) * 5, p.z + Math.cos(p.ang) * 5, p.ang + Math.PI); this.fecharPainel(); return; }
+      case 'exploZerar': this.mundo.exploracao.zerar(); this.jogo.aviso('GM: exploração zerada (baús fechados e monumentos novos).'); break;
       case 'arenaProg': {
         const p = this.jogo.progressoArena();
         if (d.v === 'dominar') { p.vencidos = 5; p.dominada = true; p.vitoriasRei = 1; this.jogo.aviso('GM: arena dominada.'); this.jogo.virarCampeao(); }

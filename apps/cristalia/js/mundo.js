@@ -16,6 +16,7 @@ import { Vilas, saidaDaArena, TREINADORES_VILA } from './vilas.js';
 import { CaminhoDasBrasas } from './brasas.js';
 import { TrilhaAncestral, CRISTAL_ESCONDIDO } from './raizes.js';
 import { BiomaGelo } from './biomas/gelo.js';
+import { Exploracao } from './exploracao/exploracao.js';
 import { BiomaFloresta } from './biomas/floresta.js';
 import { BiomaDeserto } from './biomas/deserto.js';
 import { BiomaVulcao } from './biomas/vulcao.js';
@@ -152,6 +153,7 @@ export class Mundo {
     this.deserto = new BiomaDeserto(this); // as peças únicas do Deserto (o caminho até as pirâmides, o oásis, a caravana) e a tempestade de Khamsin
     this.vulcao = new BiomaVulcao(this); // as peças únicas do Vulcânico (a Forja Primordial, o Monte Vael, a Bacia do Vitriol...) e a Chuva de Cinzas
     this.arquipelago = new BiomaArquipelago(this); // as peças únicas do Arquipélago (a Enseada dos Bangalôs, a Ilha da Cachoeira, o farol...), os veleiros e a chuva com arco-íris
+    this.exploracao = new Exploracao(this); // Fase 5: monumentos, baús escondidos e o registro do Diário
     this.clima = new ClimaBiomas(this); // a cor do céu e da luz de cada bioma
     this.criarMontanhas();
     this.criarEstrelas();
@@ -1037,6 +1039,7 @@ export class Mundo {
     this.vulcao.atualizar(dt, t, pausado);
     this.arquipelago.atualizar(dt, t, pausado);
     this.ambiente.atualizar(dt, t, pausado);
+    this.exploracao.atualizar(dt, t, pausado);
 
     // Relâmpagos nos Picos Nevados (região de Raio)
     const zonaAtual = zonaEm(this.pos.x, this.pos.z);
