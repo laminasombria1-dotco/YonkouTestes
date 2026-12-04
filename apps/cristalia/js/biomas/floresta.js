@@ -218,7 +218,7 @@ export class BiomaFloresta {
     for (let k = 0; k < 50; k++) { const a = r() * 6.28, d = r() * (P.r + 8); this.ciano.push(P.x + Math.cos(a) * d, wy + 0.5 + r() * 3, P.z + Math.sin(a) * d); }
   }
 
-  // ---------- o ar: pontinhos dourados, vaga-lumes ciano e névoa ----------
+  // ---------- o ar: pontinhos dourados, esporos brilhantes ciano e névoa ----------
   particulas() {
     const [pos, cor] = juntar([this.ouro, '#ffb84a'], [this.ciano, '#45c4b0']);
     this.ptBrilho = pontos(pos, '#ffffff', 1.4, 0.7, true, cor); this.grupo.add(this.ptBrilho);

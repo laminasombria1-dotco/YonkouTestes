@@ -9,7 +9,7 @@
 //  Etapa 4 · Raízes Gigantes       — árvores enormes, raízes em arco e cipós
 //  Fim     · Santuário da Árvore-Mãe, com o chefe super raro Silvárion
 // E na Floresta do mapa principal: árvores gigantes, ruínas, cogumelos,
-// flores brilhantes, vaga-lumes à noite, um lago escondido e mais monstros.
+// flores brilhantes, esporos brilhantes à noite, um lago escondido e mais monstros.
 // =============================================================
 import * as THREE from 'three';
 import { DungeonAberta, RAIZES, S_LAGO, LARG_LAGO, GEO, Bloco, desbotar, lambert } from './dungeon.js';
@@ -70,7 +70,7 @@ export class TrilhaAncestral extends DungeonAberta {
   }
   get corCeu() { return new THREE.Color('#1f3a2c'); }
   get corHemi() { return new THREE.Color('#bfffd8'); }
-  // vaga-lumes (amarelos) e folhas caindo
+  // esporos brilhantes (amarelos) e folhas caindo
   get paletaParticulas() { return ['#d8ff7a', '#4ea64a', '#9fd35a', '#f0ff9a', '#e0a040', '#2f7a3a']; }
   get tamParticula() { return 0.26; }
 
@@ -554,11 +554,11 @@ export class TrilhaAncestral extends DungeonAberta {
       const y = this.y(p.x, p.z);
       for (let k = 0; k < 4; k++) L.add(GEO.cone4, k % 2 ? MAT.folhaClara : MAT.folha, p.x, y + 0.3, p.z, 0.25, 0.9, 0.5, 0.9, (k / 4) * Math.PI * 2 + rng(), 0);
     }
-    this.criarVagalumes();
+    this.criarEsporos();
   }
 
-  // Vaga-lumes da Floresta: só aparecem à noite
-  criarVagalumes() {
+  // Esporos brilhantes da Floresta: só aparecem à noite (não são bichos: todo ser vivo do Cristalia é um monstro capturável)
+  criarEsporos() {
     const n = 160, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 34;
@@ -567,10 +567,10 @@ export class TrilhaAncestral extends DungeonAberta {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.basesVagalumes = pos.slice();
-    this.vagalumes = new THREE.Points(g, new THREE.PointsMaterial({ color: '#e8ff7a', size: 0.32, transparent: true, opacity: 0, depthWrite: false }));
-    this.vagalumes.visible = false;
-    this.cena.add(this.vagalumes);
+    this.basesEsporos = pos.slice();
+    this.esporos = new THREE.Points(g, new THREE.PointsMaterial({ color: '#e8ff7a', size: 0.32, transparent: true, opacity: 0, depthWrite: false }));
+    this.esporos.visible = false;
+    this.cena.add(this.esporos);
   }
 
   // Monstros a mais na Floresta (com mais formas evoluídas), perto de você
@@ -618,7 +618,7 @@ export class TrilhaAncestral extends DungeonAberta {
 
   // ---------- clima ----------
   moverParticula(a, k, i, dt, t) {
-    if (i % 3 === 0) { // vaga-lume: flutua devagar
+    if (i % 3 === 0) { // esporo brilhante: flutua devagar
       a[k] += Math.sin(t * 0.7 + i) * 0.8 * dt;
       a[k + 1] += Math.cos(t * 0.9 + i * 1.3) * 0.6 * dt;
       a[k + 2] += Math.sin(t * 0.5 + i * 2) * 0.8 * dt;
@@ -639,13 +639,13 @@ export class TrilhaAncestral extends DungeonAberta {
     MAT.jade.emissiveIntensity = 0.75 + Math.sin(t * 2) * 0.25;
     MAT.lanterna.emissiveIntensity = 0.6 + m.fatorNoite * 0.5;
     MAT.cogBrilho.emissiveIntensity = 0.4 + m.fatorNoite * 0.7;
-    // vaga-lumes da região (à noite)
+    // esporos brilhantes da região (à noite)
     const perto = Math.hypot(m.pos.x - CF.x, m.pos.z - CF.z) < 60;
     const op = m.fatorNoite * (perto ? 0.95 : 0);
-    this.vagalumes.visible = op > 0.02;
-    if (this.vagalumes.visible) {
-      this.vagalumes.material.opacity = op * (0.75 + Math.sin(t * 3) * 0.25);
-      const p = this.vagalumes.geometry.attributes.position, a = p.array, b = this.basesVagalumes;
+    this.esporos.visible = op > 0.02;
+    if (this.esporos.visible) {
+      this.esporos.material.opacity = op * (0.75 + Math.sin(t * 3) * 0.25);
+      const p = this.esporos.geometry.attributes.position, a = p.array, b = this.basesEsporos;
       for (let i = 0; i < p.count; i++) {
         const k = i * 3;
         a[k] = b[k] + Math.sin(t * 0.6 + i) * 1.2;

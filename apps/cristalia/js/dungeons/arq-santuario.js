@@ -1,7 +1,7 @@
 // =============================================================
 // SANTUÁRIO DAS ÁGUAS BIOLUMINESCENTES (dungeon do Arquipélago, pelo guia do Lâmina)
 // Um templo de pedra vulcânica negra numa baía fechada. Lá dentro é SEMPRE de noite:
-// a maré traz plâncton que brilha e ilumina cada sala como neon.
+// a maré traz água que brilha e ilumina cada sala como neon.
 //  entrada  → a prainha escura, com palmeiras e o céu de estrelas
 //  grupo 1  → Cais das Lanternas Âmbar: o píer de madeira e basalto, e o portal esculpido
 //  grupo 2  → Corredor das Marés Luminosas: o chão alagado brilha em azul-elétrico

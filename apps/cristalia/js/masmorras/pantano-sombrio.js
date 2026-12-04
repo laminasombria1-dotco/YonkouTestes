@@ -7,7 +7,7 @@
 //  (Passarela do Brejo: uma passarela de madeira estreita em cima da água funda)
 //  etapa 3  → Cabana da Bruxa: a cabana em palafitas, o caldeirão que borbulha, totens e lampiões
 //  etapa 4  → Raízes Afogadas: dentro de um emaranhado de raízes gigantes, com musgo que brilha
-//  etapa 5  → Lagoa dos Vaga-lumes: lagoas, lanternas de pedra e vaga-lumes
+//  etapa 5  → Lagoa dos Esporos: lagoas, lanternas de pedra e esporos brilhantes
 //  fim      → Árvore Morta Ancestral: a árvore gigante com olhos que brilham, as pedras de runas e o chefe
 // Só desenho: as regras ficam em masmorra.js e os números em MASMORRAS_NOVAS (dados.js).
 // =============================================================
@@ -21,7 +21,7 @@ const SALAS = [
   { x: 14, z: -170, rx: 38, rz: 34, h: 0, tipo: 'aberta', tema: 'cogumelos', etapa: 1 },        // 2 Bosque dos Cogumelos
   { x: -6, z: -275, r: 28, h: 0, tipo: 'aberta', tema: 'cabana', etapa: 2 },                    // 3 Cabana da Bruxa
   { x: 8, z: -370, r: 30, h: 0.5, tipo: 'gruta', tema: 'raizes', etapa: 3 },                    // 4 Raízes Afogadas
-  { x: -4, z: -460, rx: 30, rz: 28, h: 0.5, tipo: 'aberta', tema: 'lagoa', etapa: 4 },          // 5 Lagoa dos Vaga-lumes
+  { x: -4, z: -460, rx: 30, rz: 28, h: 0.5, tipo: 'aberta', tema: 'lagoa', etapa: 4 },          // 5 Lagoa dos Esporos
   { x: 4, z: -545, r: 25, h: 1, tipo: 'aberta', tema: 'arvore', fim: true },                    // 6 Árvore Morta Ancestral
 ];
 const POCAS = [[-22, -50, 4], [18, -40, 3.5], [24, -80, 5], [-16, -88, 3.5], [-30, -70, 3], [6, -100, 2.6], [14, -452, 6], [-20, -470, 4.5]].map(([x, z, r]) => ({ x, z, r }));
@@ -199,7 +199,7 @@ export const PANTANO_SOMBRIO = {
       for (const p of pontosNaSala(ms, 4, 8, 3, [{ x: 8, z: -372 }], 12)) { cogumelo(p.x, p.z, 0.9 + rng() * 0.7, M.verde); }
     }
 
-    // ---- Lagoa dos Vaga-lumes: lanternas de pedra ----
+    // ---- Lagoa dos Esporos: lanternas de pedra ----
     {
       for (const p of pontosNaSala(ms, 5, 8, 3, [{ x: -4, z: -460 }, ...POCAS], 9)) {
         ms.peca(GEO.caixa, M.pedra, p.x, 0.6, p.z, 0.8, 1.2, 0.8);

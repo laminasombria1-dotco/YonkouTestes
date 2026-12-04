@@ -1467,7 +1467,7 @@ function linhaSilvarion(c, u, e) {
     return;
   }
   if (e === 1) {
-    // ---- Bosquárion: cervo jovem com manta de musgo e galhada florida; vaga-lumes em volta ----
+    // ---- Bosquárion: cervo jovem com manta de musgo e galhada florida; luzinhas em volta ----
     p(c, G.ico(0.6, 1), casca, [0, 1.35, 0], null, [0.9, 0.82, 1.45]);
     p(c, G.ico(0.58, 1), musgo, [0, 1.6, -0.05], null, [0.85, 0.45, 1.3]);
     p(c, G.ico(0.45, 1), claro, [0, 1.25, 0.25], null, [0.75, 0.65, 0.95]);

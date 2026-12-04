@@ -7,7 +7,7 @@
 //  - o farol antigo, a torre de vigia e o manguezal
 //  - o naufrágio coberto de corais e o atol
 //  - (a gruta marinha é a entrada da Gruta das Marés: masmorras/gruta-mares.js)
-// E no bioma todo: 4 veleiros andando nos canais, o plâncton que brilha à noite na água rasa
+// E no bioma todo: 4 veleiros andando nos canais, a água rasa que brilha à noite (água brilhante: não é bicho)
 // e, rara, a chuva morna que termina com um arco-íris (só visual).
 // Os coqueiros grandes usam o material que fica transparente quando tampa a câmera (tipo p).
 // As peças comuns (coqueiros, flores, corais...) saem nos chunks (as funções lá embaixo).
@@ -17,6 +17,7 @@ import { NIVEL_AGUA as NA, pesosEm, pesoDe } from '../mapa/gerador.js';
 import { alturaEm } from '../mapa/altura.js';
 import { ARQ } from './lugares.js';
 import { Forno, pontos, juntar, rngDe, texturaBrilho } from './comum.js';
+import { materialCachoeira } from '../mapa/movimento.js';
 
 const sorteio = (r, l) => l[Math.floor(r() * l.length)];
 const FOLHA = ['#3a8a3a', '#4a9a3a', '#2f7a30', '#5aaa44'];
@@ -163,6 +164,7 @@ export class BiomaArquipelago {
     // a cachoeira, virada para a estrada
     const dc = { x: -D.x * 0.7 - LT.x * 0.7, z: -D.z * 0.7 - LT.z * 0.7 }, top = { x: v.x + dc.x * 6, z: v.z + dc.z * 6 }, pe = { x: v.x + dc.x * 12, z: v.z + dc.z * 12 }, ry = Math.atan2(dc.x, dc.z);
     add('caixa', 't', (top.x + pe.x) / 2, vy + 5.5, (top.z + pe.z) / 2, 2.6, 11, 0.6, -0.5, ry, 0); add('caixa', 'b', (top.x + pe.x) / 2, vy + 5.5, (top.z + pe.z) / 2, 1.4, 11.2, 0.7, -0.5, ry, 0, '#e8fbff');
+    this.cachoeira = { x: (top.x + pe.x) / 2, y: vy + 5.5, z: (top.z + pe.z) / 2, ry }; // Fase 4: as faixas de água descendo (particulas())
     for (let k = 0; k < 80; k++) this.respingo.push(pe.x + (r() - 0.5) * 5, NA + r() * 3, pe.z + (r() - 0.5) * 5);
     for (let k = 0; k < 7; k++) { const x = pe.x + dc.x * (2 + k * 1.2) + (r() - 0.5) * 3, z = pe.z + dc.z * (2 + k * 1.2) + (r() - 0.5) * 3; pedraCalcaria(add, r, x, this.y(x, z), z, 1.2); }
     for (let i = 0; i < 18; i++) { const a = r() * 6.28, d = 10 + r() * 8, x = v.x + Math.cos(a) * d, z = v.z + Math.sin(a) * d; if (alturaEm(x, z) > NA + 0.6) [bananeira, bambu, samambaiaTropical][i % 3](add, r, x, this.y(x, z), z, 1); }
@@ -231,16 +233,22 @@ export class BiomaArquipelago {
     }
   }
 
-  // ---------- luzes, respingos, plâncton, chuva e arco-íris ----------
+  // ---------- luzes, respingos, água brilhante, chuva e arco-íris ----------
   particulas() {
     const g = this.grupo;
     this.ptLuz = pontos(this.luzes, '#ffb050', 3, 0.5, true); g.add(this.ptLuz);
     this.ptRespingo = pontos(this.respingo, '#ffffff', 1.6, 0.55, false); g.add(this.ptRespingo);
-    // o plâncton: pontinhos na água rasa em volta do jogador (refeitos quando ele anda)
+    // Fase 4 gráfica: a água da cachoeira descendo (faixas que correm no shader, mapa/movimento.js). 1 desenho, só onde ela está.
+    if (this.cachoeira) {
+      const c = this.cachoeira, cm = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 11.4, 1, 1), materialCachoeira());
+      cm.position.set(c.x, c.y, c.z); cm.rotation.set(-0.5, c.ry, 0, 'YXZ'); cm.translateZ(0.37);
+      cm.updateMatrix(); g.add(cm); this.malhaCachoeira = cm;
+    }
+    // a água brilhante: pontinhos na água rasa em volta do jogador (refeitos quando ele anda)
     const n = 260; this.plPos = new Float32Array(n * 3);
-    this.plancton = pontos(this.plPos, '#3ad8ff', 1.5, 0, true);
-    this.plancton.frustumCulled = false; this.plancton.visible = false; this.plCentro = null;
-    this.m.cena.add(this.plancton);
+    this.aguaBrilho = pontos(this.plPos, '#3ad8ff', 1.5, 0, true);
+    this.aguaBrilho.frustumCulled = false; this.aguaBrilho.visible = false; this.plCentro = null;
+    this.m.cena.add(this.aguaBrilho);
     // a chuva: riscos caindo em volta do jogador
     const nc = 420, pc = new Float32Array(nc * 3), r = this.r;
     for (let i = 0; i < nc; i++) { pc[i * 3] = (r() - 0.5) * 60; pc[i * 3 + 1] = r() * 18; pc[i * 3 + 2] = (r() - 0.5) * 60; }
@@ -253,15 +261,15 @@ export class BiomaArquipelago {
     am.userData.fixo = true;
     this.arcoIris = new THREE.Mesh(ag, am); this.arcoIris.visible = false; this.arcoIris.frustumCulled = false; this.m.cena.add(this.arcoIris);
   }
-  refazerPlancton(px, pz) {
-    const a = this.plancton.geometry.attributes.position.array, r = this.r; let n = 0; // (o array de verdade do desenho)
+  refazerBrilho(px, pz) {
+    const a = this.aguaBrilho.geometry.attributes.position.array, r = this.r; let n = 0; // (o array de verdade do desenho)
     for (let t = 0; t < 1200 && n < a.length / 3; t++) {
       const x = px + (r() - 0.5) * 70, z = pz + (r() - 0.5) * 70, h = alturaEm(x, z);
       if (h > NA - 0.1 || h < -1.6) continue;
       a[n * 3] = x; a[n * 3 + 1] = NA + 0.06; a[n * 3 + 2] = z; n++;
     }
     for (let i = n; i < a.length / 3; i++) a[i * 3 + 1] = -100;
-    this.plancton.geometry.attributes.position.needsUpdate = true;
+    this.aguaBrilho.geometry.attributes.position.needsUpdate = true;
     this.plCentro = { x: px, z: pz };
   }
 
@@ -287,11 +295,11 @@ export class BiomaArquipelago {
         b.g.rotation.set(Math.sin(t * 1.1) * 0.04, Math.atan2(c.x - a.x, c.z - a.z) + (ida ? 0 : Math.PI), Math.sin(t * 0.9) * 0.05);
       }
     }
-    // o plâncton: só à noite, no Arquipélago
-    const pl = this.plancton;
+    // a água brilhante: só à noite, no Arquipélago
+    const pl = this.aguaBrilho;
     pl.visible = pa > 0.1 && f > 0.3;
     if (pl.visible) {
-      if (!this.plCentro || Math.hypot(px - this.plCentro.x, pz - this.plCentro.z) > 18) this.refazerPlancton(px, pz);
+      if (!this.plCentro || Math.hypot(px - this.plCentro.x, pz - this.plCentro.z) > 18) this.refazerBrilho(px, pz);
       pl.material.opacity = (0.6 + Math.sin(t * 2.3) * 0.25) * Math.min(1, (f - 0.3) * 2) * Math.min(1, pa * 1.5);
     }
     // a chuva morna: de 7 a 14 minutos de Arquipélago entre uma e outra, 75 s, e o arco-íris por 40 s

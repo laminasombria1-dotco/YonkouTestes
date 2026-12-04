@@ -583,7 +583,7 @@ export const LINHAS_RARAS = {
     tamanhos: [1.5, 1.6, 1.7, 1.8], raios: [1.3, 1.6, 1.8, 1.9], alturas: [2.8, 4.4, 5.6, 6.8],
     inicial: { chefe: true, onde: 'da Trilha Ancestral, no Santuário da Árvore-Mãe' }, formas: [
     ['silvarion', 'Silvárion', 'Filhote de cervo da floresta, com dois brotinhos na cabeça. Guarda a Árvore-Mãe e acorda a cada amanhecer. Sua força silvestre vence até monstros de planta.'],
-    ['bosquarion', 'Bosquárion', 'Cervo jovem com uma manta de musgo e a galhada florida. Vaga-lumes o seguem.'],
+    ['bosquarion', 'Bosquárion', 'Cervo jovem com uma manta de musgo e a galhada florida. Luzinhas de seiva o seguem.'],
     ['raizarion', 'Raizárion', 'Colosso de casca: raízes saem dos cascos e a galhada virou galhos de árvore.'],
     ['ancestrarion', 'Ancestrárion', 'O espírito da floresta. Uma árvore inteira, com flores e frutos acesos, cresce na sua galhada.'],
   ] },
@@ -675,7 +675,7 @@ export const ARENAS = {
             descricaoPerigo: 'Lava queima quem pisa, mas cura monstros de Fogo.' },
   santuario: { nome: 'Santuário da Árvore-Mãe', clima: 'Esporos brilhantes', favorece: 'silvestre', perigo: 'raizes',
             descricaoPerigo: 'Raízes saem do chão (um círculo verde avisa): machucam e prendem. Planta e Silvestre não sentem.' },
-  raizes: { nome: 'Trilha Ancestral',    clima: 'Vaga-lumes',       favorece: 'planta', perigo: 'espinhos',
+  raizes: { nome: 'Trilha Ancestral',    clima: 'Esporos brilhantes',       favorece: 'planta', perigo: 'espinhos',
             descricaoPerigo: 'Moitas de espinhos machucam quem pisa, mas curam monstros de Planta.' },
   reino:  { nome: 'Arena do Reino',      clima: 'Confete no ar',    favorece: null,     perigo: null,
             descricaoPerigo: '' },
@@ -899,7 +899,7 @@ export const MASMORRAS_NOVAS = {
       { nome: 'Etapa 2 · Bosque dos Cogumelos',      extra: 2 },
       { nome: 'Etapa 3 · Cabana da Bruxa',           extra: 4 },
       { nome: 'Etapa 4 · Raízes Afogadas',           extra: 6 },
-      { nome: 'Etapa 5 · Lagoa dos Vaga-lumes',      extra: 8 },
+      { nome: 'Etapa 5 · Lagoa dos Esporos',      extra: 8 },
     ],
     // Planta, o Espinhal e o Brotobrasa (Fogo + Planta); no pântano escuro, Lua e Trevas aparecem um pouco mais
     aparicoes: [['L:planta', 9], ['espinhal', 2], ['L:fogoPlanta', 1.5], ['L:sol', 0.3], ['L:luz', 0.3], ['L:lua', 0.7], ['L:trevas', 0.7]],

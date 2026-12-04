@@ -57,13 +57,18 @@ export const CONFIG_MAPA = {
 //    vento   = 0 sem vento · 1 ondas simples · 2 ondas e rajadas
 //    fade    = [onde as plantas começam a sumir, onde somem de vez] em metros do jogador
 //              (tem que ser menor que a largura do detalhe total: 32 m por chunk de detalhe)
+//  movimento:  Fase 4 gráfica (mapa/movimento.js): vento = força do vento nas árvores (0 = paradas), agua = água, lava e cachoeira se mexendo
+//  ambiente:   Fase 4 gráfica (js/ambiente.js): max = partículas do bioma ao mesmo tempo em volta do jogador, folhas = quantas delas podem ser folhas caindo
 export const QUALIDADES = {
   fraco: { nome: 'Fraco', raioChunks: 2, detalhe: 1, nevoa: 78, densidade: 0.6, pixel: 1, solo: 0,
-    vegetacao: { dens: 0.45, max: 600, tipos: ['tufo', 'flor', 'seco'], laminas: [3, 3], petalas: 3, aneis: 1, ladoArbusto: 5, folhas: [3, 4, 1], vento: 0, fade: [14, 26] } },
+    vegetacao: { dens: 0.45, max: 600, tipos: ['tufo', 'flor', 'seco'], laminas: [3, 3], petalas: 3, aneis: 1, ladoArbusto: 5, folhas: [3, 4, 1], vento: 0, fade: [14, 26] },
+    movimento: { vento: 0, agua: 0 }, ambiente: { max: 40, folhas: 0 } },
   medio: { nome: 'Médio', raioChunks: 3, detalhe: 1, nevoa: 108, densidade: 1, pixel: 1.5, solo: 1,
-    vegetacao: { dens: 0.8, max: 1100, tipos: ['tufo', 'flor', 'seco', 'capim', 'arbusto', 'folha'], laminas: [4, 5], petalas: 4, aneis: 2, ladoArbusto: 5, folhas: [4, 5, 1], vento: 1, fade: [18, 30] } },
+    vegetacao: { dens: 0.8, max: 1100, tipos: ['tufo', 'flor', 'seco', 'capim', 'arbusto', 'folha'], laminas: [4, 5], petalas: 4, aneis: 2, ladoArbusto: 5, folhas: [4, 5, 1], vento: 1, fade: [18, 30] },
+    movimento: { vento: 1, agua: 1 }, ambiente: { max: 140, folhas: 12 } },
   forte: { nome: 'Forte', raioChunks: 4, detalhe: 2, nevoa: 138, densidade: 1.2, pixel: 1.75, solo: 2,
-    vegetacao: { dens: 1, max: 1800, tipos: ['tufo', 'flor', 'seco', 'capim', 'arbusto', 'folha'], laminas: [5, 7], petalas: 6, aneis: 2, ladoArbusto: 6, folhas: [5, 6, 2], vento: 2, fade: [34, 56] } },
+    vegetacao: { dens: 1, max: 1800, tipos: ['tufo', 'flor', 'seco', 'capim', 'arbusto', 'folha'], laminas: [5, 7], petalas: 6, aneis: 2, ladoArbusto: 6, folhas: [5, 6, 2], vento: 2, fade: [34, 56] },
+    movimento: { vento: 1, agua: 1 }, ambiente: { max: 300, folhas: 24 } },
 };
 export const ORDEM_QUALIDADES = ['fraco', 'medio', 'forte'];
 const CHAVE_QUALIDADE = 'cristalia-qualidade';

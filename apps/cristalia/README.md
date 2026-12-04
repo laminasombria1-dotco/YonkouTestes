@@ -500,7 +500,7 @@ A outra masmorra da Floresta é a Trilha Ancestral (sem piso), então esta usa o
 2. **Bosque dos Cogumelos:** cogumelos gigantes roxos, verdes e rosa que brilham. Depois, a **Passarela do Brejo** (madeira estreita em cima da água funda, com lampiões verdes).
 3. **Cabana da Bruxa:** a cabana em palafitas com janelas verdes, o caldeirão que borbulha, totens com olhos e lampiões.
 4. **Raízes Afogadas:** arcos de raízes gigantes por cima do caminho e musgo que brilha.
-5. **Lagoa dos Vaga-lumes:** lagoas, lanternas de pedra e vaga-lumes amarelos.
+5. **Lagoa dos Esporos:** lagoas, lanternas de pedra e esporos brilhantes amarelos.
 - **Árvore Morta Ancestral:** a árvore gigante com olhos verdes, as raízes, as pedras de runas e o chefe (Florestral, Florinferno, Mandacarão no Nível 5+ ou o Silvárion).
 
 ### Forja Antiga (Vulcânico; comuns Nv.62, líder Nv.70, chefe Nv.80)
@@ -597,7 +597,7 @@ Sai da borda do mapa pela Floresta, seguindo as lanternas de flor (a direção d
 
 - Quem aparece: só espécies que já existiam (Planta evoluída como Troncudo e Florestral, Espinhal, Fogo + Planta, e visitantes de Água, Terra, Luz e Trevas). Nenhum monstro novo além do chefe.
 - Não dá para fincar a bandeira lá dentro (as raízes não deixam). Finque antes da entrada.
-- Quanto mais fundo, mais escuro e verde fica o céu, com folhas caindo e vaga-lumes.
+- Quanto mais fundo, mais escuro e verde fica o céu, com folhas caindo e esporos brilhantes.
 - As árvores gigantes ficam transparentes quando estão entre a câmera e você.
 - Arena dos grupos: **Trilha Ancestral** (favorece Planta). Perigo: **moitas de espinhos** que arranham quem pisa, mas curam monstros de Planta.
 
@@ -620,7 +620,7 @@ Sai da borda do mapa pela Floresta, seguindo as lanternas de flor (a direção d
 - **Lago escondido**, cercado de árvores gigantes, com um píer de madeira. No começo do píer tem um **cristal escondido** (começa como Cristal Forte).
 - **2 clareiras** com anel de cogumelos: cada uma tem um grupo (5 + líder) que volta 2 minutos depois de vencido.
 - Enquanto você está na Floresta, aparecem **até 6 monstros a mais**, com nível um pouco maior (mais formas evoluídas).
-- À noite, **vaga-lumes** voam pela Floresta.
+- À noite, **esporos brilhantes** flutuam pela Floresta (não são bichos: no Cristalia todo ser vivo é um monstro capturável).
 
 ## Regiões
 
@@ -716,7 +716,7 @@ O chão não muda (as ilhas, a água rasa e os canais são os da semente); mudam
 - **Gruta das Marés:** a entrada virou a gruta marinha de calcário da arte do Lâmina (à vista).
 - **Veleiros:** 4 barcos brancos vão e voltam pelos canais (só enfeite).
 - **Coqueiros que desbotam:** cada coqueiro fica transparente sozinho quando tampa a câmera (`materialDesbota` no `js/biomas/comum.js`: a placa de vídeo faz a conta, sem custo extra).
-- **Plâncton:** à noite, a água rasa perto de você brilha em azul-elétrico.
+- **Água brilhante:** à noite, a água rasa perto de você brilha em azul-elétrico (era o "plâncton"; virou só brilho da água, porque todo ser vivo do Cristalia é um monstro capturável).
 - **Chuva morna com arco-íris:** rara (de 7 a 14 minutos no Arquipélago entre uma e outra, 75 s). O céu fica cinza e cai a chuva; quando acaba, um arco-íris aparece sobre o mar por 40 s (arraste a tela para baixo para olhar o horizonte). Só visual.
 - **Peso:** de 5 a 17 desenhos a mais por quadro (era o bioma mais leve; o pior é a gruta, ~94 no Médio).
 - **Código:** `js/biomas/arquipelago.js` (`BiomaArquipelago` e as peças comuns), os lugares em `ARQ` (`js/biomas/lugares.js`), a gruta em `js/masmorras/gruta-mares.js`, o chão nos chunks (`corDoArquipelago`) e o céu no `js/biomas/clima.js`.
@@ -785,6 +785,35 @@ O chão de cada bioma mais rico e menos repetitivo, **sem mudar o mapa**: o rele
   - malhas dos chunks carregados (desenhos): de +0 a +5 no Médio e +1 a +9 no Forte, somando todos os chunks; a textura de detalhe não acrescenta desenho;
   - criar um chunk (mediana de 117 chunks, 3 a 5 rodadas): Médio ~3,5 → ~4,2 ms; a textura é criada uma vez ao abrir (~256 KB na placa de vídeo).
 - **Para testar:** `__jogo.mundo.chunks.definirQualidade('fraco')` (sem textura de detalhe); `chunks.info()` mostra os números; `chunks.detalhesFase3` é o laço das peças novas.
+
+## Gráficos: Fase 4 (mundo vivo: vento, água, partículas, monstros e som)
+
+O mundo se mexe, **sem mudar o mapa** (nenhum objeto muda de lugar e o sorteio dos chunks é o mesmo). **Regra do Cristalia:** não existe bicho decorativo. Todo ser vivo do mundo é um **monstro capturável**: nada de pássaros, peixes, insetos ou espécies novas (por isso os antigos "vaga-lumes" viraram **esporos brilhantes** e o "plâncton" virou **água brilhante**).
+
+- **Vento nas árvores** (`js/mapa/movimento.js`, `comVento`): as copas, palmeiras, arbustos e folhas balançam no shader (a placa de vídeo faz a conta, nada por objeto no processador). Só balança o que tem **cor de folha** (`eFolhagem`), e mais quanto mais alto do chão (`pesoBalanco`, contínuo pela altura: as peças da mesma árvore balançam juntas); o tronco, as pedras, a neve e as construções ficam parados. O topo de uma árvore grande mexe ~10 cm; um arbusto mexe proporcionalmente mais. A onda anda pelo mundo (o mesmo sopro numa região), com dois ritmos misturados, rajadas lentas e um atraso diferente em cada árvore. A força muda devagar com o bioma onde você está (`VENTO_BIOMA`: Gelo e Deserto mais, Floresta e Vulcânico menos). O atributo `balanco` é calculado no `criarObjetos` (chunks.js) só com o que o chunk já tinha.
+- **Água viva** (`aguaViva`): ondinhas no tom, o **brilho do sol** que corre na superfície (some à noite e nas masmorras), a superfície sobe e desce em ondas pequenas e a **espuma da margem pulsa** (atributo `espuma`, calculado pela profundidade no `criarLiquidos`). No **Arquipélago** a espuma vai e volta na praia como uma onda. A **lava** tem veios claros que correm e casca mais escura (`lavaViva`); o **ácido** borbulha. A **cachoeira da Ilha** ganhou faixas de água descendo (`materialCachoeira`, 1 desenho a mais só perto dela, `arquipelago.js`). Os rios não têm direção no gerador (nascem de ruído), por isso a água deles ondula mas não "corre para um lado".
+- **Partículas do bioma** (`js/ambiente.js`, classe `Ambiente`): um estoque fixo de partículas criado uma vez (300, o máximo do Forte), **reaproveitadas** em volta do jogador (até 24 m): a que fica velha ou longe renasce perto, com o tipo do bioma daquele lugar (na divisa, os dois se misturam). Nada é criado nem apagado enquanto se joga. **1 desenho** (um `THREE.Points` com shader próprio: bolinha suave, folha que gira ou brilho em cruz). As partículas são ~2× maiores que "de verdade" (`VISTA`), porque a câmera fica a ~20 m.
+  | Bioma | Partículas |
+  |---|---|
+  | Floresta | folhas caindo girando, pólen dourado de dia, esporos brilhantes azulados à noite |
+  | Deserto | poeira rente ao chão, grãos de areia e, a cada 25–50 s, uma rajada de areia de lado (sem tapar a visão) |
+  | Vulcânico | brasas subindo (nascem na lava perto de você; à noite brilham mais), cinzas caindo, fumaça fraca sobre a lava |
+  | Gelo | flocos de neve (maiores e mais rápidos no alto dos picos) e cristaizinhos que piscam |
+  | Arquipélago | gotinhas de espuma na beira da praia e maresia (névoa clara rente ao mar) |
+  | Reino | um pouco de pólen de dia |
+  Dentro das masmorras e dungeons novas não aparecem (elas têm o clima delas). As partículas fixas que já existiam (neve do Acampamento, fumaça da Forja, respingos da cachoeira, chuva...) continuam iguais. Para testar: `__jogo.mundo.ambiente.info()`.
+- **Monstros mais vivos** (`js/jeitos.js`): os **mesmos selvagens de sempre** (quem nasce em cada bioma não mudou, `APARICOES` no `dados.js`), com um jeito por linha: o Pedrisco é lento e descansa muito; o Faisquinho anda em arrancadas; o Gotinho e a Aquaraia vão até a beira de rios e lagos e ficam **bebendo** (inclinados para a água); o Brasito anda de um lado para o outro; o Musguinho e o Espinhal quase não saem do lugar; os voadores fazem curvas. Estados novos: `descansando`, `olhando` (vira devagar para os lados), `indoBeber` e `bebendo`. À noite quase todos descansam mais; os de Lua e Trevas ficam mais ativos. **Grupinhos:** às vezes nascem 2 ou 3 da mesma linha juntos (`bando` no `JEITOS`); cada um é um selvagem normal e **conta no limite de 18** (`MAX_SELVAGENS`): o total no mapa é o mesmo de antes. Encostou, é a batalha de sempre; a captura não mudou. Monstros de dungeon, masmorra, região, chefes e grupos de líder não usam o jeito novo.
+- **Som ambiente** (`js/som.js`, classe `SomAmbiente`): **gerado por código** com a Web Audio (ruído passando por filtros, com volume e tom mudando ao acaso), **sem nenhum arquivo** e sem problema de licença. Floresta: vento nas folhas e farfalhar. Deserto: vento seco com rajadas e chiado de areia (à noite, mais grave). Vulcânico: ronco grave, bolhas e estalos de lava, e uma explosão bem distante a cada 25–60 s. Gelo: vento frio assobiando e estalos de gelo a cada 5–14 s. Arquipélago: ondas que chegam e voltam (cada uma de um tamanho). Reino: brisa fraca. Nenhum som de bicho. Só os **2 biomas mais fortes** no lugar tocam; na divisa a troca leva ~3 s; o canal que some é desligado (libera o processador) depois de 6 s. À noite o vento fica mais calmo; na batalha o som cai para 35%; nas masmorras some; com o app em segundo plano, para. **Menu de pausa → "Som ambiente"**: Alto, Médio (padrão), Baixo, Desligado (guardado no aparelho em `cristalia-som`). O navegador e o Android só deixam tocar som **depois do primeiro toque** na tela. Os monstros continuam sem som (o projeto não tem arquivos de som de monstro).
+  - **Sons gravados no futuro:** ponha os arquivos em `apps/cristalia/sons/` e escreva o nome em `ARQUIVOS` no `som.js` (ex.: `{ planta: 'sons/floresta.ogg' }`): o arquivo toca em loop no lugar do som gerado daquele bioma. Só use arquivos seus ou de licença livre (CC0), por exemplo do freesound.org (filtro "CC0").
+- **Perfis** (`movimento` e `ambiente` em `QUALIDADES`, `config.js`):
+  | | Fraco | Médio | Forte |
+  |---|---|---|---|
+  | vento nas árvores | não | sim | sim |
+  | água, lava e cachoeira se mexendo | não (como antes) | sim | sim |
+  | partículas ao mesmo tempo | 40 (sem folhas) | 140 (até 12 folhas) | 300 (até 24 folhas) |
+  | monstros com jeito novo e som | sim | sim | sim |
+MEDIDO_FASE4
+- **Regras para mexer:** cor, vento e balanço só pela posição (nada de `Math.random()` no chunk); não chame o `rng` do chunk; partícula nova vai em `TIPOS` e `DO_BIOMA` no `ambiente.js`, nunca um bicho; som novo de bioma vai no `criarCanal` do `som.js`.
 
 ## Mapa procedural
 
@@ -885,7 +914,7 @@ Cada região tem a sua arena, com raio de 22 m e obstáculos que **bloqueiam o m
 | Floresta | Coração da Floresta | Vento de folhas | Planta | Água, Terra | O vento empurra quem não é Planta |
 | Vulcão | Cratera do Vulcão | Brasas | Fogo | Planta | Lava queima, mas cura Fogo |
 | Lago | Margem do Lago | Chuva | Água | Fogo, Terra | Poças encharcam, mas curam Água |
-| Trilha Ancestral | Trilha Ancestral | Vaga-lumes | Planta | Água, Terra | Moitas de espinhos arranham, mas curam Planta |
+| Trilha Ancestral | Trilha Ancestral | Esporos brilhantes | Planta | Água, Terra | Moitas de espinhos arranham, mas curam Planta |
 | Santuário | Santuário da Árvore-Mãe | Esporos brilhantes | Silvestre | Água, Terra, Planta | Raízes saem do chão e prendem |
 | Deserto | Fundo da Pedreira | Poeira | Terra | Fogo, Raio | Pedras caem (Terra não sente) |
 | Picos Nevados | Topo da Tempestade | Relâmpagos | Raio | Água, Sol | Raios caem e paralisam (Raio não sente) |
@@ -1282,12 +1311,16 @@ Um golpe forte contra o alvo dá **1,5×** de dano; um golpe fraco, **0,6×**.
 | `js/biomas/floresta.js` | A Floresta (Mata de Véu-Âmbar): as peças e a Catedral das Cortinas, as Pontes de Raiz e o Pântano das Lanternas Azuis |
 | `js/biomas/deserto.js` | O Deserto (Areias de Djeser-Ra): o caminho até as pirâmides, o oásis, a caravana, a areia voando, a Khamsin e as peças comuns |
 | `js/biomas/vulcao.js` | O Vulcânico (Caldeira de Ignis-Vael): a Forja Primordial, o Monte Vael, a Bacia do Vitriol, as cinzas, a Chuva de Cinzas e as peças comuns |
-| `js/biomas/arquipelago.js` | O Arquipélago (Marés de Safira): a Enseada dos Bangalôs, a Ilha da Cachoeira, o arco, o farol, o naufrágio, o atol, os veleiros, o plâncton, a chuva com arco-íris e as peças comuns |
+| `js/biomas/arquipelago.js` | O Arquipélago (Marés de Safira): a Enseada dos Bangalôs, a Ilha da Cachoeira, o arco, o farol, o naufrágio, o atol, os veleiros, a água brilhante, a chuva com arco-íris e as peças comuns |
 | `js/biomas/clima.js` | A cor do céu, da névoa e da luz de cada bioma |
 | `js/mapa/tons.js` | Variação de cor e oclusão assada do chão e dos objetos (Fase 1 gráfica) |
 | `js/mapa/vegetacao.js` | Vegetação 3D por chunk: modelos, espécies por bioma, distribuição determinística e vento (Fase 2 gráfica) |
 | `js/mapa/solo.js` | Chão da Fase 3 gráfica: cores contínuas por ponto, os grãos de cada superfície, a textura de detalhe procedural e o material do chão por perfil |
 | `js/mapa/detalhes.js` | Fase 3 gráfica: os 6 formatos de pedras e copas, as árvores deformadas e as peças novas de cada bioma (sem usar o sorteio do mapa) |
+| `js/mapa/movimento.js` | Fase 4 gráfica: o vento nas árvores, a água (ondinhas, brilho, espuma), a lava, o ácido e a cachoeira, tudo no shader |
+| `js/ambiente.js` | Fase 4 gráfica: as partículas de cada bioma em volta do jogador (estoque fixo reaproveitado, 1 desenho) |
+| `js/jeitos.js` | Fase 4: o jeito de cada linha de monstros selvagens (descansar, olhar em volta, beber água, grupinhos), sem mudar a captura |
+| `js/som.js` | Fase 4: o som ambiente de cada bioma, gerado por código (Web Audio), com volume no menu de pausa |
 | `js/dungeons/dungeons.js` | As dungeons (passo 5): as entradas no mapa, o cristal flutuante, descobrir, entrar, os grupos, o portão do Rei, o Rei, o reset de 2 horas e o jogo salvo (`estado.dungeons`) |
 | `js/dungeons/lista.js` | Os números das dungeons (vagas, reset, prêmio) e as variações de cada bioma |
 | `js/dungeons/lugares.js` | Os 6 lugares possíveis das dungeons em cada bioma. Só matemática, guardada no aparelho |
@@ -1301,7 +1334,7 @@ Um golpe forte contra o alvo dá **1,5×** de dano; um golpe fraco, **0,6×**.
 | `js/dungeon.js` | Base das dungeons abertas: a forma do corredor (`Tracado`) e a do Reino (`REINO`), portões transparentes, acampamentos, monstros soltos, chefe e clima. Também o `Lote` e o `Bloco`, que juntam peças para ficar leve no celular |
 | `js/masmorras/` | As **masmorras novas** (áreas separadas): `forma.js` (a forma, só matemática), `masmorra.js` (a base e as entradas no mapa), `pecas.js` (peças repetidas) e um arquivo por masmorra com o desenho dela (`gruta-trovao.js`, `torre-nevasca.js`, `mina-abandonada.js`, `tumba-areias.js`, `pantano-sombrio.js`, `forja-antiga.js`, `templo-submerso.js`, `gruta-mares.js`) |
 | `js/brasas.js` | Cenário do Caminho das Brasas (braseiros, forja, rio de lava, Trono de Magma, vulcão) |
-| `js/raizes.js` | Cenário da Trilha Ancestral e da Floresta (cogumelos, ruínas, lago, raízes, Árvore-Mãe, vaga-lumes, monstros extras) |
+| `js/raizes.js` | Cenário da Trilha Ancestral e da Floresta (cogumelos, ruínas, lago, raízes, Árvore-Mãe, esporos brilhantes, monstros extras) |
 | `js/arena.js` | Arenas: chão, obstáculos, clima animado e perigos de cada região (com chance), e o escurecer do Astro Negro |
 | `js/habilidades/` | **Habilidades próprias das linhas de monstros** (uma pasta só para isso). Veja o `README.md` de lá. Hoje: linha do Brasito (`brasito.js` com os números, `brasito-batalha.js` com o lança-chamas, o rabo de fogo e a velocidade), linha do Gotinho (`gotinho.js` e `gotinho-batalha.js`, com o jato, o hidrocanhão, as ondas, o maremoto e o escudo), linha do Musguinho (`musguinho.js` e `musguinho-batalha.js`, com a folha bumerangue, a vinha que puxa, as raízes, a moita e o bosque), linha do Pedrisco (`pedrisco.js` e `pedrisco-batalha.js`, com a pedra em arco que quica, o punho sísmico, o tremor e os pilares), linha do Faisquinho (`faisquinho.js` e `faisquinho-batalha.js`, com as marcas, o dash elétrico, o tiro que marca, o choque e as nuvens), linha do Solito (`solito.js` e `solito-batalha.js`, com o sol que dá bônus, o laser e o calor), linha do Lunico (`lunico.js` e `lunico-batalha.js`, com o combo de dashes, as fases da lua e o luar que cura), linha do Lumino (`lumino.js` e `lumino-batalha.js`, com o passo de luz, o estilhaço que se divide e a redoma que devolve os tiros), linha do Imanito, tipo duplo Terra + Raio (`imanito.js` e `imanito-batalha.js`, as pedras orbitais, o ímã e a repulsão), linha do Brotobrasa, tipo duplo Fogo + Planta (`brotobrasa.js` e `brotobrasa-batalha.js`, as flores de fogo e as frutas que explodem, a Fruta Ardente e a Chuva de Frutas), linha do Vaporito, tipo duplo Água + Fogo (`vaporito.js` e `vaporito-batalha.js`, o tanque: arrancada, bafo de vapor e casco), a Aquaraia, raro de Água (`aquaraia.js` e `aquaraia-batalha.js`, o rasante que atravessa, as bolhas guiadas, o mergulho, o rastro e o redemoinho), a Vulcarapa, raro de Fogo (`vulcarapa.js` e `vulcarapa-batalha.js`, a artilharia: o recuo, as bombas de lava em arco, o Modo Vulcão e as poças de lava), o Espinhal, raro de Planta (`espinhal.js` e `espinhal-batalha.js`, o rolamento que quica, as agulhas que cravam e a explosão de espinhos), o Ignárion, lendário Ígneo (`ignarion.js` e `ignarion-batalha.js`, o Calor e a Ignição, o arremesso, os cometas e as fissuras), o Silvárion, lendário Silvestre (`silvarion.js` e `silvarion-batalha.js`, a Seiva Vital, a investida, o Elo Vital e os cervos-espírito) e a linha do Breuzinho (`trevas.js` e `trevas-batalha.js`, com a mordida, a bola com olhos de alcance curto e a área que escurece e dá bônus de dano) |
 | `js/nuvem.js` | Contas e jogo salvo na nuvem (Firebase, direto pela internet, sem a biblioteca do Firebase): criar conta, entrar, entrar de novo com 1 toque, ler e gravar o jogo salvo, e a senha do GM |

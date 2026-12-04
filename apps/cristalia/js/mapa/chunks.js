@@ -29,6 +29,7 @@ import { semIndice, UNI, materialDesbota, atualizarDesbota, materialFuro } from 
 import { variarChao, sombraDeContato, aoDoChao, aoVertical, tomDoObjeto } from './tons.js';
 import { FACETA, SUP, sup, tom, cor, mancha, pontoAtual, passo, materialChao } from './solo.js';
 import { criarVegetacao, UNI_VEG } from './vegetacao.js';
+import { UNI_MOV, VENTO_BIOMA, comVento, aguaViva, lavaViva, eFolhagem, pesoBalanco } from './movimento.js';
 import * as DT from './detalhes.js';
 import * as AR from '../biomas/arquipelago.js';
 import * as FL from '../biomas/floresta.js';
@@ -76,6 +77,8 @@ const MAT_J = Object.fromEntries(Object.entries(MAT).map(([k, m]) => { const c =
 MAT_J.base_d = materialDesbota(MAT_J.base);
 // árvores, pedras e o resto: ficam meio transparentes quando tampam o jogador (o chão fica de fora)
 for (const [k, m] of [...Object.entries(MAT), ...Object.entries(MAT_J)]) if (k !== 'base_d') materialFuro(m);
+// Fase 4 gráfica: as copas, palmeiras e arbustos balançam com o vento (movimento.js; o atributo "balanco" vem do criarObjetos)
+comVento(MAT_J.base); comVento(MAT_J.base_d);
 // o gelo do Gelo (lagos e rios congelados): o ciano do guia
 const GELO_LAGO = ['#4a89aa', '#5596b6', '#3f7d9e', '#6aaac8', '#4a89aa'];
 const GELO_RIO = ['#5596b6', '#6aaac8', '#4a89aa', '#8fc4dc'];
@@ -94,6 +97,9 @@ const PAL_AGUA = {
 };
 for (const k of Object.keys(PAL_AGUA)) PAL_AGUA[k] = PAL_AGUA[k].map((h) => new THREE.Color(h));
 const MAT_LAVA = lambert({ color: '#ff7a2a', emissive: '#ff4a10', emissiveIntensity: 0.85 });
+// Fase 4 gráfica: a água se mexe (ondinhas, brilho do sol, espuma da margem) e a lava e o ácido correm (movimento.js)
+aguaViva(MAT_AGUA); aguaViva(MAT_AGUA_FLORESTA); aguaViva(MAT_AGUA_OASIS); aguaViva(MAT_AGUA_ARQ, 'arq');
+lavaViva(MAT_LAVA); lavaViva(MAT_ACIDO, true);
 
 // ---------- cores ----------
 const PALETA = {
@@ -149,6 +155,8 @@ export class Chunks {
     this.nomeQ = QUALIDADES[q] ? q : 'medio';
     this.q = QUALIDADES[this.nomeQ];
     if (this.q.vegetacao) UNI_VEG.uFade.value.set(...this.q.vegetacao.fade);
+    UNI_MOV.uAnim.value = this.q.movimento?.agua ? 1 : 0; // Fase 4: no Fraco a água fica parada
+    UNI_MOV.uVento.value = this.q.movimento?.vento ?? 0;
     if (this.mapa.size) this.recarregar();
   }
   // Apaga tudo e cria de novo (ao trocar a qualidade)
@@ -581,11 +589,13 @@ export class Chunks {
       if (!lista.length) return;
       const pos = new Float32Array((lista.length / 4) * 18);
       const cor = pal ? new Float32Array(pos.length) : null;
+      const esp = pal ? new Float32Array(pos.length / 3) : null; // Fase 4: quanto cada ponta é margem (a espuma que se mexe)
       for (let q = 0, o = 0; q < lista.length; q += 4, o += 18) {
         const [x0, z0, x1, z1] = lista.slice(q, q + 4);
         pos.set([x0, 0, z0, x0, 0, z1, x1, 0, z0, x1, 0, z0, x0, 0, z1, x1, 0, z1], o);
         if (cor) for (let k = 0; k < 6; k++) { // cor pela profundidade do chão debaixo de cada ponta
           const d = y - alturaEm(pos[o + k * 3], pos[o + k * 3 + 2]);
+          esp[o / 3 + k] = 1 - passoSuave(0.0, 0.5, d);
           if (d < 0.45) cw.lerpColors(pal[0], pal[1], passoSuave(0.02, 0.45, d)); else cw.lerpColors(pal[1], pal[2], passoSuave(0.45, 2.4, d));
           cor[o + k * 3] = cw.r; cor[o + k * 3 + 1] = cw.g; cor[o + k * 3 + 2] = cw.b;
         }
@@ -593,6 +603,7 @@ export class Chunks {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       if (cor) g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+      if (esp) g.setAttribute('espuma', new THREE.BufferAttribute(esp, 1));
       g.computeVertexNormals();
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mat);
@@ -615,6 +626,14 @@ export class Chunks {
   animar(t) {
     for (const m of this.liquidos) m.position.y = m.userData.y0 + Math.sin(t * 1.3) * 0.05;
     UNI_VEG.uTempo.value = t; // o vento da vegetação (um número só para todos os chunks)
+    UNI_MOV.uTempo.value = t; // Fase 4: o vento das árvores e a água (movimento.js)
+    UNI_MOV.uBrilho.value = (1 - (this.m.fatorNoite || 0)) * (this.m.masmorras?.ativa ? 0 : 1);
+    if (this.m.pos) { // a força do vento acompanha o bioma onde o jogador está (devagar)
+      const P = pesosEm(this.m.pos.x, this.m.pos.z); let v = 0;
+      for (let i = 0; i < P.length; i++) v += P[i] * (VENTO_BIOMA[IDS_PESOS[i]] ?? 1);
+      this.ventoAlvo = v * (this.q.movimento?.vento ?? 0);
+      UNI_MOV.uVento.value += (this.ventoAlvo - UNI_MOV.uVento.value) * 0.02;
+    }
     if (this.m.pos) UNI_VEG.uJog.value.set(this.m.pos.x, 0, this.m.pos.z);
     MAT_LAVA.emissiveIntensity = 0.75 + Math.sin(t * 2.2) * 0.15;
     MAT_J.lavaViva.emissiveIntensity = 0.8 + Math.sin(t * 2.6) * 0.2;
@@ -637,6 +656,7 @@ export class Chunks {
       let total = 0;
       for (const r of lista) total += DT.formaDe(r, GEO).attributes.position.count; // Fase 3: pedras e copas com 6 formatos (detalhes.js)
       const pos = new Float32Array(total * 3), cor = new Float32Array(total * 3), cen = m === 'base_d' ? new Float32Array(total * 3) : null, furo = new Float32Array(total);
+      const bal = m === 'base' || m === 'base_d' ? new Float32Array(total) : null; // Fase 4: quanto cada ponto balança no vento
       let o = 0;
       for (const r of lista) {
         const o0 = o; let y0 = Infinity, y1 = -Infinity;
@@ -663,12 +683,16 @@ export class Chunks {
           }
         }
         furo.fill(y1 - Math.min(y0, chao) >= 4 && y1 - y0 >= 1.2 ? 1 : 0, o0, o); // (4 m: só árvores grandes e peças altas)
+        // Fase 4 (movimento.js): só o que tem cor de folha balança, e mais quanto mais alto do chão
+        // (contínuo pela altura: as peças da mesma árvore balançam juntas). Só o sorteio já feito: não muda o mapa.
+        if (bal && eFolhagem(c3)) for (let k = o0; k < o; k++) bal[k] = pesoBalanco(pos[k * 3 + 1] - chao);
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
       if (cen) g.setAttribute('centro', new THREE.BufferAttribute(cen, 3));
       g.setAttribute('furo', new THREE.BufferAttribute(furo, 1));
+      if (bal) g.setAttribute('balanco', new THREE.BufferAttribute(bal, 1));
       g.computeVertexNormals();
       g.computeBoundingSphere();
       this.adicionar(ch, new THREE.Mesh(g, MAT_J[m]));

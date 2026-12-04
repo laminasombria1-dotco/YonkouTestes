@@ -12,7 +12,8 @@ const BREJO = tema('#0e2a2e', '#9ff0e8', 1.35, 0.35, 16, 75, 'brilho', '#7fffe8'
 const MUSGO = ['#3a7a3a', '#2f6a32', '#468a42'];
 const MURO = ['#2a4a3a', '#34563e', '#3e6a44', '#4a5a5a'];
 const MATS = { prata: '#b8c0c0', prata2: '#9aa4a6', musgo: '#3f8a3a', copa: '#3a7a3a', copa2: '#4a8a40', ambar: '~#ffb830', ambarSolido: '*#ffb030', samambaia: '#3f9a4a', cipo: '#4a7a3a', ardosia: '#5a6266', quartzo: '#e8e8f0', madeira: '#8a8478', ciano: '*#5fffe8', dourado: '*#ffc840', prato: '#c8ccd0', terra: '#4a3a2a' };
-const vagalumes = (ms, cx, cz, y, r, n, cor = '#ffe070') => { const l = []; for (let i = 0; i < n; i++) { const a = ms.rng() * 6.28, d = Math.sqrt(ms.rng()) * r; l.push([cx + Math.cos(a) * d, y + 0.5 + ms.rng() * 8, cz + Math.sin(a) * d]); } brilhos(ms, l, cor, 0.5, 0.85, 'vag' + cor); };
+const esporos = // esporos brilhantes (não são bichos)
+  (ms, cx, cz, y, r, n, cor = '#ffe070') => { const l = []; for (let i = 0; i < n; i++) { const a = ms.rng() * 6.28, d = Math.sqrt(ms.rng()) * r; l.push([cx + Math.cos(a) * d, y + 0.5 + ms.rng() * 8, cz + Math.sin(a) * d]); } brilhos(ms, l, cor, 0.5, 0.85, 'vag' + cor); };
 // árvore de casca prateada (o carvalho-véu das artes): tronco grosso, raízes e a copa
 function prateada(ms, M, x, z, e = 1, bate = true) {
   arvore(ms, M.prata, M.copa, x, z, e * 1.5, bate);
@@ -46,7 +47,7 @@ export const CATEDRAL_AMBAR = fazerPlano({
       ms.peca(GEO.caixa, M.ambar, x - l * 1.4, 8, z, 0.15, 12, 4, 0, 0, 0);
     }
     for (let k = 0; k < 4; k++) feixe(ms, (k % 2 ? 3 : -3), -88 - k * 10, 0, 22, 2.2, '#ffe090', 0.15, (k % 2 ? 0.2 : -0.2));
-    vagalumes(ms, 0, -104, 0, 10, 50);
+    esporos(ms, 0, -104, 0, 10, 50);
     // o terraço dos troncos entrelaçados: galhos largos e cipós
     for (let k = 0; k < 4; k++) ms.peca(GEO.cil, M.prata2, 8 + (rng() - 0.5) * 10, 7, -160 + (k - 1.5) * 6, 1.1, 22, 1.1, Math.PI / 2, 0.3 + k * 0.4, 0, false);
     emVolta(ms, [3], 12, 0.2, 2, (x, z) => cipo(ms, M.cipo, x, z, 10, 5 + rng() * 3));
@@ -56,7 +57,7 @@ export const CATEDRAL_AMBAR = fazerPlano({
     feixe(ms, 0, -222, 0, 26, 6, '#ffe080', 0.2);
     emCirculo(10, 0, -214, 14, (x, z) => arvore(ms, M.prata, null, x, z, 1.6), 0.3);
     emCirculo(14, 0, -214, 11, (x, z) => ms.peca(GEO.caixa, M.ambar, x, 7, z, 0.15, 10, 2.6, 0, Math.atan2(x, z + 214), 0), 0.15);
-    vagalumes(ms, 0, -214, 0, 14, 60, '#ffd060');
+    esporos(ms, 0, -214, 0, 14, 60, '#ffd060');
   },
 });
 
@@ -133,7 +134,7 @@ export const PANTANO_LANTERNAS = fazerPlano({
     ms.peca(GEO.cil, M.tronco, 0, 10, -204, 10, 40, 10, 0, 0, Math.PI / 2, false);
     emCirculo(10, 0, -204, 14, (x, z, a) => ms.peca(GEO.arco, M.tronco, x, 0, z, 3, 6, 1.6, 0, a, 0), 0.2);
     noChao(ms, 4, 16, 5, (x, z) => cogumelo(ms, M.prata, M.ciano, x, z, 0.5 + rng() * 0.6));
-    vagalumes(ms, 0, -204, 0, 13, 40, '#5fffe8');
+    esporos(ms, 0, -204, 0, 13, 40, '#5fffe8');
   },
 });
 
@@ -179,7 +180,7 @@ export const TORRE_ARVORE_MAE = fazerPlano({
     ms.peca(GEO.cil, M.prata2, 4, 14, -170, 30, 8, 30, 0, 0, 0, false);
     emCirculo(14, 4, -170, 23, (x, z) => ms.peca(GEO.ico, rng() < 0.5 ? M.copa : M.copa2, x, 15 + rng() * 2, z, 7, 3.5, 7, 0, rng() * 3, 0, false));
     feixe(ms, 4, -176, 18, 24, 7, '#fff0a0', 0.18);
-    vagalumes(ms, 4, -170, 18, 13, 50, '#fff0a0');
+    esporos(ms, 4, -170, 18, 13, 50, '#fff0a0');
   },
 });
 
@@ -221,7 +222,7 @@ export const GARGANTA_PONTES = fazerPlano({
     ms.peca(GEO.caixa, M.aguaCai, 6, 18, -227, 3, 14, 0.4, 0, 0, 0, false);
     ms.peca(GEO.chapeu, M.ambarSolido, -4, 11, -224, 3, 0.8, 2.4, 0, 0, 0, false);
     feixe(ms, 0, -212, 11, 26, 8, '#ffe8a0', 0.16);
-    vagalumes(ms, 0, -212, 11, 12, 50, '#ffd060');
+    esporos(ms, 0, -212, 11, 12, 50, '#ffd060');
   },
 });
 

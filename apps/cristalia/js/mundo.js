@@ -31,6 +31,8 @@ import { interiorEm } from './masmorras/forma.js';
 import { Masmorras } from './masmorras/masmorra.js';
 import { Dungeons } from './dungeons/dungeons.js';
 import { lerQualidade } from './mapa/config.js';
+import { Ambiente } from './ambiente.js';
+import { jeitoDe, pensar } from './jeitos.js';
 import { ESPECIES, ELEMENTOS, APARICOES, PERIODO_DA_LINHA, DUPLAS, ORDEM_DUPLAS, INTERVALO_DUPLO, CRISTAIS, criarMonstro, statsDe, formaPorNivel, especieDaEscolha, nomeTipo, niveisDeGrupo } from './dados.js';
 
 export { RAIO_MUNDO, alturaEm, SEMENTE };
@@ -195,6 +197,7 @@ export class Mundo {
     this.chunks = new Chunks(this, lerQualidade());
     this.aplicarQualidade();
     this.chunks.carregarTudoPerto(this.pos.x, this.pos.z);
+    this.ambiente = new Ambiente(this); // Fase 4 gráfica: as partículas de cada bioma em volta do jogador (ambiente.js)
     this.selvagens = [];
     this.grupos = [];
     this.timerSpawn = 0;
@@ -212,6 +215,7 @@ export class Mundo {
   // Qualidade gráfica (fraco, médio, forte): distância de visão e chunks carregados
   aplicarQualidade(q) {
     if (q) this.chunks.definirQualidade(q);
+    this.ambiente?.definirQualidade(this.chunks.q);
     this.nevoa = this.chunks.q.nevoa;
     this.camera.far = this.nevoa + 40;
     this.camera.updateProjectionMatrix();
@@ -493,7 +497,8 @@ export class Mundo {
     for (const s of [...this.selvagens]) this.removerSelvagem(s);
     for (const g of [...this.grupos]) this.removerGrupo(g);
     for (let i = 0; i < 3; i++) this.spawnarSelvagem(true);
-    for (let i = 0; i < MAX_SELVAGENS - 4; i++) this.spawnarSelvagem(false);
+    // (os grupinhos da Fase 4 contam: o total continua o mesmo de antes, MAX_SELVAGENS - 1)
+    for (let i = 0; i < MAX_SELVAGENS - 4 && this.selvagens.filter((o) => !o.dungeon && !o.chefe && !o.regiao).length < MAX_SELVAGENS - 1; i++) this.spawnarSelvagem(false);
     for (let i = 0; i < gruposDesejados(this.mediaEquipe()); i++) this.spawnarGrupo();
     for (const d of this.dungeons || []) for (const a of d.acampamentos) a.grupo = null;
     for (const d of this.dungeons || []) d.aoCarregar?.(); // o chefe de cada masmorra volta como estava salvo
@@ -835,13 +840,32 @@ export class Mundo {
         especie = escolha;
         nivel = Math.max(3, nivel + 1);
       }
-      const dados = criarMonstro(especie, nivel);
-      const modelo = criarModelo(especie);
-      modelo.position.set(x, alturaEm(x, z), z);
-      this.cena.add(modelo);
-      this.selvagens.push({ dados, modelo, x, z, ang: Math.random() * 6.28, estado: 'parado', t: Math.random() * 2, zona, periodo, vel: statsDe(especie, nivel).vel * 0.45 });
+      const s = this.criarSelvagem(especie, nivel, x, z, zona, periodo);
+      // Fase 4: às vezes nasce um grupinho de 2 ou 3 da MESMA linha (cada um é um selvagem normal, capturável,
+      // e conta no limite de MAX_SELVAGENS: não aumenta a quantidade de monstros no mapa)
+      if (!perto && escolha.startsWith('L:') && Math.random() < s.jeito.bando) {
+        const linha = escolha.slice(2), extra = Math.random() < 0.35 ? 2 : 1;
+        for (let k = 0; k < extra && this.selvagens.filter((o) => !o.dungeon && !o.chefe && !o.regiao).length < MAX_SELVAGENS; k++) {
+          const a = Math.random() * 6.28, d = 2 + Math.random() * 1.5, x2 = x + Math.sin(a) * d, z2 = z + Math.cos(a) * d;
+          if (!this.chunks.carregado(x2, z2) || !this.pontoLivre(x2, z2, 1) || zonaEm(x2, z2) !== zona) continue;
+          const n2 = this.nivelSelvagem(x2, z2, false);
+          const c = this.criarSelvagem(formaPorNivel(linha, n2), n2, x2, z2, zona, periodo);
+          c.bando = s; c.t = s.t + Math.random();
+        }
+      }
       return;
     }
+  }
+
+  // Cria um selvagem do mapa (com o jeito da linha dele: jeitos.js)
+  criarSelvagem(especie, nivel, x, z, zona, periodo) {
+    const dados = criarMonstro(especie, nivel);
+    const modelo = criarModelo(especie);
+    modelo.position.set(x, alturaEm(x, z), z);
+    this.cena.add(modelo);
+    const s = { dados, modelo, x, z, ang: Math.random() * 6.28, estado: 'parado', t: Math.random() * 2, zona, periodo, vel: statsDe(especie, nivel).vel * 0.45, jeito: jeitoDe(especie) };
+    this.selvagens.push(s);
+    return s;
   }
 
   // Monstro de tipo duplo: escolhe uma linha que combine com a região; é um pouco mais forte
@@ -857,7 +881,7 @@ export class Mundo {
     modelo.add(aura);
     modelo.position.set(x, alturaEm(x, z), z);
     this.cena.add(modelo);
-    this.selvagens.push({ dados, modelo, aura, dupla: true, x, z, ang: Math.random() * 6.28, estado: 'parado', t: Math.random() * 2, zona, periodo: null, vel: statsDe(especie, nivel).vel * 0.45 });
+    this.selvagens.push({ dados, modelo, aura, dupla: true, x, z, ang: Math.random() * 6.28, estado: 'parado', t: Math.random() * 2, zona, periodo: null, vel: statsDe(especie, nivel).vel * 0.45, jeito: jeitoDe(especie) });
     if (!this.povoando && this.jogo.estado) this.jogo.aviso(`Um monstro de tipo duplo apareceu: ${esp.nome} (${nomeTipo(esp)}) ${NA_ZONA[zona]}!`);
   }
 
@@ -1012,6 +1036,7 @@ export class Mundo {
     this.deserto.atualizar(dt, t, pausado);
     this.vulcao.atualizar(dt, t, pausado);
     this.arquipelago.atualizar(dt, t, pausado);
+    this.ambiente.atualizar(dt, t, pausado);
 
     // Relâmpagos nos Picos Nevados (região de Raio)
     const zonaAtual = zonaEm(this.pos.x, this.pos.z);
@@ -1098,17 +1123,24 @@ export class Mundo {
       if (d > longe && !s.dungeon && !s.chefe && !s.regiao) { this.removerSelvagem(s); continue; }
       // Monstro de dia some à noite (e vice-versa) quando está longe de você
       if (s.periodo && s.periodo !== this.periodo && d > 24) { this.removerSelvagem(s); continue; }
-      s.t -= dt;
-      if (s.t <= 0) {
-        if (s.estado === 'parado') { s.estado = 'andando'; s.t = 1.5 + Math.random() * 2; s.ang = Math.random() * 6.28; }
-        else { s.estado = 'parado'; s.t = 1 + Math.random() * 2.5; }
+      let andando, velJ = 1, inclina = 0;
+      if (s.jeito && !s.fixo) { // Fase 4: o jeito da linha (jeitos.js): descansa, olha em volta, vai beber água...
+        const J = pausado ? null : pensar(s, dt, t, this.fatorNoite);
+        andando = !!J?.andando; velJ = J?.vel ?? 1; inclina = J?.inclina ?? 0;
+      } else {
+        s.t -= dt;
+        if (s.t <= 0) {
+          if (s.estado === 'parado') { s.estado = 'andando'; s.t = 1.5 + Math.random() * 2; s.ang = Math.random() * 6.28; }
+          else { s.estado = 'parado'; s.t = 1 + Math.random() * 2.5; }
+        }
+        andando = s.estado === 'andando' && !s.fixo;
       }
-      let andando = s.estado === 'andando' && !s.fixo;
-      if (d < 7 && this.graca <= 0 && est && !naAreaSegura && !s.fixo && !this.jogo.gm?.invisivel && !protegido) { s.ang = Math.atan2(dx, dz); andando = true; }
-      andando = (!s.fixo && this.fugirDaCasa(s)) || andando;
-      if (andando && !pausado) this.andar(s, s.vel * dt, 0.6);
+      if (d < 7 && this.graca <= 0 && est && !naAreaSegura && !s.fixo && !this.jogo.gm?.invisivel && !protegido) { s.ang = Math.atan2(dx, dz); andando = true; velJ = 1; inclina = 0; }
+      if (!s.fixo && this.fugirDaCasa(s)) { andando = true; if (s.jeito && s.estado === 'indoBeber') s.t = 0; }
+      if (andando && !pausado) this.andar(s, s.vel * velJ * dt, 0.6);
       s.modelo.position.set(s.x, alturaEm(s.x, s.z), s.z);
       s.modelo.rotation.y = lerpAngulo(s.modelo.rotation.y, s.ang, 1 - Math.exp(-8 * dt));
+      if (s.jeito) s.modelo.rotation.x += (inclina - s.modelo.rotation.x) * Math.min(1, dt * 4); // inclinado para beber água
       animarModelo(s.modelo, t, andando);
       if (s.aura) animarAura(s.aura, t);
       if (d < menorD) { menorD = d; maisPerto = s; }

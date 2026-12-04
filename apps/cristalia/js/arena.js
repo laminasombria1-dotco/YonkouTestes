@@ -339,7 +339,7 @@ export class Arena {
         case 'planta': a[k] += vx * 6 * forcaVento * dt; a[k + 2] += vz * 6 * forcaVento * dt; a[k + 1] -= (1 + Math.sin(t * 3 + i)) * dt; break;
         case 'cratera': a[k + 1] += (i % 2 ? -1.2 : 2) * dt; a[k] += Math.sin(t * 2 + i) * 0.8 * dt; break;
         case 'raizes':
-        case 'santuario': // vaga-lumes e esporos flutuando, folhas caindo
+        case 'santuario': // esporos brilhantes flutuando, folhas caindo
           if (i % 3 === 0) { a[k] += Math.sin(t * 0.7 + i) * 0.9 * dt; a[k + 1] += (this.zona === 'santuario' ? 0.6 : 0) * dt + Math.cos(t + i) * 0.5 * dt; a[k + 2] += Math.cos(t * 0.6 + i) * 0.9 * dt; }
           else { a[k + 1] -= 0.8 * dt; a[k] += Math.sin(t * 1.3 + i) * 1.1 * dt; }
           break;

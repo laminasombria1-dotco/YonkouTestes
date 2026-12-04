@@ -19,6 +19,7 @@ import { TREINADORES_VILA, TESOURO_VILA, PREMIO_VILA, NOMES_VILA, ORDEM_VILAS, t
 import { Bolsa, MOEDAS, sortearDrop, bonusDrop } from './bolsa.js';
 import { afetoDe } from './jardim.js';
 import { Ovo } from './ovo.js';
+import { SomAmbiente } from './som.js';
 import {
   ESPECIES, ELEMENTOS, GOLPES, ORDEM_ELEMENTOS, RAROS, NOMES_ESTAGIO, NIVEIS_EVOLUCAO, NIVEIS_EVOLUCAO_RARO, ORDEM_LINHAS_RARAS, NIVEIS_EVOLUCAO_LENDARIO, NOMES_ESTAGIO_LENDARIO,
   criarMonstro, statsDe, vidaMaxAntiga, VERSAO_ATRIBUTOS, papelDe, xpParaProximo, xpDaVitoria, verificarEvolucao, formasDaLinha, fracoContra,
@@ -172,6 +173,10 @@ class Jogo {
     // App minimizado ou fechado: salva e manda para a nuvem na hora
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.salvar(); this.enviarNuvem(true, true); } });
     window.addEventListener('pagehide', () => { this.salvar(); this.enviarNuvem(true, true); });
+    // Fase 4: o som ambiente de cada bioma (som.js). Só começa no primeiro toque (regra do navegador e do Android).
+    this.som = new SomAmbiente();
+    for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => this.som.destravar(), true);
+    this.atualizarBotaoSom();
     this.quadro();
   }
 
@@ -290,6 +295,7 @@ class Jogo {
       if (acao === 'continuar') this.fecharMenu();
       else if (acao === 'inicio') this.voltarAoInicio();
       else if (acao === 'qualidade') this.trocarQualidade();
+      else if (acao === 'som') { this.som.trocarVolume(); this.atualizarBotaoSom(); }
       else if (acao === 'sair') this.sairDoJogo();
       else if (acao === 'voltar-saida') $('#tela-saida').hidden = true;
     }));
@@ -387,7 +393,11 @@ class Jogo {
     this.medir();
     this.atualizarBotaoQualidade();
   }
-  atualizarBotaoQualidade() {
+  atualizarBotaoSom() {
+    const el = $('#menu-som');
+    if (el) el.textContent = this.som.nivel.nome;
+  }
+    atualizarBotaoQualidade() {
     const el = $('#menu-qualidade');
     if (el) el.textContent = QUALIDADES[this.mundo.chunks.nomeQ].nome;
   }
@@ -1543,6 +1553,12 @@ class Jogo {
       if (this.salvarT > 5) { this.salvarT = 0; this.salvar(); }
     } else if (this.modo === 'batalha') {
       this.batalha.atualizar(dt, this.ctrl);
+    }
+    // o som ambiente: o bioma onde o jogador está; mais baixo na batalha e nas telas; mudo nas masmorras (fechadas)
+    if (this.som) {
+      const m = this.mundo, dentro = !!m.masmorras?.ativa;
+      const fora = this.modo === 'mundo' ? (dentro ? 0 : 1) : this.modo === 'batalha' ? (dentro ? 0 : 0.35) : this.modo === 'titulo' || this.modo === 'login' ? 0.6 : 0.3;
+      this.som.atualizar(dt, this.modo === 'titulo' || this.modo === 'login' ? { x: 0, z: 0 } : m.pos, m.fatorNoite || 0, fora);
     }
     this.ovo.atualizar(dt); // o tempo do ovo passa no mapa e na batalha
     this.passarTesouro(dt); // o ouro do Reino (Campeão) junta enquanto você joga
