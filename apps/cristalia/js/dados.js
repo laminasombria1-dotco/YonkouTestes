@@ -1087,6 +1087,10 @@ export function xpParaProximo(nivel) {
   return (12 + nivel * 8) * (nivel >= NIVEL_CORTE ? XP_DEPOIS_DO_CORTE : 1);
 }
 
+// Ao subir de nível NO MEIO DA LUTA, quanto da vida que falta volta (1 = vida cheia, 0 = só ganha o aumento da vida máxima).
+// Não vale na arena (lutas contra treinadores): lá o monstro sobe de nível, mas não recupera vida.
+export const CURA_AO_SUBIR = 1;
+
 // Experiência da vitória. Do Nv.10 ao Nv.45 vem +20% (os grupos e o Rei da Dungeon ficaram mais
 // baixos no passo 6); o bônus some aos poucos até o Nv.55.
 export function xpDaVitoria(nivelInimigo) {

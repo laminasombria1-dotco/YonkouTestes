@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import {
   ESPECIES, GOLPES, ELEMENTOS, EFEITOS, EFEITO_DO_ELEMENTO, PODER_DISPARO_EXTRA, DURACAO_EFEITO_PERTO, DURACAO_EFEITO_DISPARO,
   multiplicadorContra, chanceCaptura, melhoriaDe, statsDe, modificadorArena, escalaDoNivel, CRISTAIS, nomeTipo, fundoTipo, DANO_GERAL,
-  fracoContraEspecie, chanceDoEfeito, pct, cristalMinimo, ehFormaFinal,
+  fracoContraEspecie, chanceDoEfeito, pct, cristalMinimo, ehFormaFinal, NIVEL_MAXIMO, CURA_AO_SUBIR,
 } from './dados.js';
 import { VisualTrevas } from './habilidades/trevas-batalha.js';
 import { HabilidadesBrasito } from './habilidades/brasito-batalha.js';
@@ -173,6 +173,7 @@ export class Batalha {
     this.inimigos = [];
     this.derrotados = [];
     this.capturados = [];
+    this.xpRecebido = new Set(); // monstros da equipe que já ganharam XP nesta luta (a evolução sai no fim)
     this.liderDerrotado = false;
     const primeira = this.ondas.shift() || [];
     this.tamOnda = primeira.length;
@@ -904,6 +905,7 @@ export class Batalha {
     l.breu = null;
     if (l.lado === 'inimigo') {
       this.derrotados.push(l.dados);
+      this.darXpNaHora(l.dados);
       this.jogo.contarMissao?.(this.jog?.dados, l.dados.nivel); // missão da evolução rara de quem está lutando
       if (l.dados.lider) this.liderDerrotado = true;
       const resta = this.restantes();
@@ -916,6 +918,23 @@ export class Batalha {
       this.jogo.aviso(`${l.esp.nome} desmaiou!`);
       if (this.proximoDePe() >= 0) this.trocaAuto = 1.2;
       else this.fim = { tipo: 'derrota', t: 1.8 };
+    }
+  }
+
+  // O inimigo caiu (ou foi capturado): o monstro que está em campo ganha a experiência na hora.
+  // Se subir de nível, os atributos novos valem já; fora da arena a vida volta cheia. A evolução espera o fim.
+  darXpNaHora(inimigo) {
+    const j = this.jog, m = j?.dados;
+    if (!m || m.nivel >= NIVEL_MAXIMO) return;
+    const xp = this.jogo.xpDoInimigo(inimigo, this);
+    const subiu = this.jogo.ganharXp(m, xp, { naBatalha: true, cura: this.treinador ? 0 : CURA_AO_SUBIR });
+    this.xpRecebido.add(m);
+    this.jogo.aviso(`${j.esp.nome} ganhou ${xp} de experiência.`);
+    if (subiu) {
+      j.stats = statsDe(m.especie, m.nivel);
+      this.jogo.aviso(`${j.esp.nome} subiu para o nível ${m.nivel}!` + (this.treinador ? '' : ' A vida voltou ao máximo.'));
+      this.particulas(j.pos, '#ffd23f', 18, 1.2);
+      this.jogo.ui.bjNivel.textContent = 'Nv.' + m.nivel;
     }
   }
 
@@ -1317,6 +1336,7 @@ export class Batalha {
             this.particulas(ini.pos, '#ffd23f', 22, 1.3);
             this.jogo.aviso(`Você capturou ${ini.esp.nome}!`);
             this.capturados.push(ini.dados);
+            this.darXpNaHora(ini.dados);
             if (ini.dados.lider) this.liderDerrotado = true;
             // tira o capturado da arena; se ainda há inimigos, a luta continua
             this.inimigos.splice(this.inimigos.indexOf(ini), 1);

@@ -24,7 +24,7 @@ import { TelaTeclas } from './tela-teclas.js';
 import { Diario } from './diario.js';
 import {
   ESPECIES, ELEMENTOS, GOLPES, ORDEM_ELEMENTOS, RAROS, NOMES_ESTAGIO, NIVEIS_EVOLUCAO, NIVEIS_EVOLUCAO_RARO, ORDEM_LINHAS_RARAS, NIVEIS_EVOLUCAO_LENDARIO, NOMES_ESTAGIO_LENDARIO,
-  criarMonstro, statsDe, vidaMaxAntiga, VERSAO_ATRIBUTOS, papelDe, xpParaProximo, xpDaVitoria, verificarEvolucao, formasDaLinha, fracoContra,
+  criarMonstro, statsDe, vidaMaxAntiga, VERSAO_ATRIBUTOS, papelDe, xpParaProximo, xpDaVitoria, CURA_AO_SUBIR, verificarEvolucao, formasDaLinha, fracoContra,
   textosMelhoria, novidadesDaEvolucao, melhoriaDe, EFEITOS, EFEITO_DO_ELEMENTO, chanceDoEfeito, pct,
   CRISTAIS, CUSTO_FUSAO, ORDEM_DUPLAS, DUPLAS, nomeDupla, nomeTipo, fundoTipo, fracoContraEspecie, forteContraEspecie,
   DURACAO_EFEITO_DISPARO, NIVEL_MAXIMO, missaoDe, contarNaMissao, requisitosEvolucaoRara, fazerEvolucaoRara, ehFormaFinal,
@@ -711,7 +711,9 @@ class Jogo {
     this.salvar();
   }
 
-  ganharXp(m, qtd) {
+  // opcoes.naBatalha: a evolução espera o fim da luta (a espécie não pode mudar no meio dela).
+  // opcoes.cura: de 0 a 1, quanto da vida que falta volta ao subir de nível (só fora da arena).
+  ganharXp(m, qtd, opcoes = {}) {
     let subiu = false;
     m.xp += qtd;
     const tinhaMissao = !!missaoDe(m);
@@ -720,15 +722,23 @@ class Jogo {
       const antes = statsDe(m.especie, m.nivel).hpMax;
       m.nivel++;
       const depois = statsDe(m.especie, m.nivel).hpMax;
-      m.hp = Math.min(depois, m.hp + (depois - antes));
+      let hp = Math.min(depois, m.hp + (depois - antes));
+      if (opcoes.cura && m.hp > 0) hp = Math.min(depois, Math.round(hp + (depois - hp) * opcoes.cura));
+      m.hp = hp;
       subiu = true;
     }
     if (m.nivel >= NIVEL_MAXIMO) m.xp = 0;
-    this.registrarEvolucoes(verificarEvolucao(m));
+    if (!opcoes.naBatalha) this.registrarEvolucoes(verificarEvolucao(m));
     // chegou no nível da missão da evolução rara
     const M = missaoDe(m);
     if (M && !tinhaMissao) this.aviso(`Missão de ${ESPECIES[m.especie].nome}: derrote ${M.alvo} monstros Nv.${M.contaDesde}+ com ele para a evolução rara.`);
     return subiu;
+  }
+
+  // Quanto vale um inimigo que caiu: chefe x2, tipo duplo x1,5 e, em grupo de selvagens, 60%
+  xpDoInimigo(d, b) {
+    const bonus = ESPECIES[d.especie].chefe || d.chefe ? 2 : ESPECIES[d.especie].dupla ? 1.5 : 1;
+    return Math.round(xpDaVitoria(d.nivel) * bonus * (b.grupo && !b.treinador ? 0.6 : 1));
   }
 
   // Um inimigo desmaiou enquanto "m" lutava: conta na missão da evolução rara
@@ -972,15 +982,8 @@ class Jogo {
   terminarBatalha(tipo, b) {
     const ativo = b.jog.dados, nomeAtivo = ESPECIES[ativo.especie].nome;
     const vencidos = [...b.derrotados, ...b.capturados];
-    // Experiência: soma de todos os derrotados/capturados (em grupo, 60% de cada)
-    if (vencidos.length && ativo.hp > 0) {
-      // tipo duplo vale 50% a mais
-      const bonus = (d) => (ESPECIES[d.especie].chefe || d.chefe ? 2 : ESPECIES[d.especie].dupla ? 1.5 : 1);
-      const xp = Math.round(vencidos.reduce((s, d) => s + xpDaVitoria(d.nivel) * bonus(d), 0) * (b.grupo && !b.treinador ? 0.6 : 1));
-      const subiu = this.ganharXp(ativo, xp);
-      this.aviso(`${nomeAtivo} ganhou ${xp} de experiência.`);
-      if (subiu) this.aviso(`${nomeAtivo} subiu para o nível ${ativo.nivel}!`);
-    }
+    // Experiência: já foi dada na hora, a cada inimigo que caiu (Batalha.darXpNaHora). Aqui só a evolução, que espera o fim.
+    for (const m of b.xpRecebido) this.registrarEvolucoes(verificarEvolucao(m));
     // Cristais: o líder sempre deixa 2 comuns + 1 forte; os outros às vezes deixam 1 comum.
     // Vencer um tipo duplo dá 1 forte (e as formas evoluídas às vezes dão 1 supremo).
     const ganho = { comum: 0, forte: 0, supremo: 0 };
