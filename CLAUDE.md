@@ -13,6 +13,10 @@ Ele diz como trabalhar aqui. Se algo mudar no projeto, atualize este arquivo jun
 - **Não faça nada que ele não pediu.** Para mudanças grandes (como o mapa), **faça uma proposta antes**: o que muda, como vai ficar (de preferência com imagem) e os problemas (jogo salvo, casa, dungeons, contas, peso no celular). Depois **espere ele aprovar**.
 - **Nunca** coloque o nome, o e-mail ou outros dados pessoais dele em sites, serviços externos ou no código (o repositório é **público**).
 
+## Pedidos e respostas em arquivo
+
+O Lâmina manda os pedidos **em arquivo** e quer as respostas completas **em arquivo `.md`** (salvas em `conversas/`, que não vai para o GitHub, e enviadas com `SendUserFile`); no chat fica só um resumo curto e a pergunta que bloqueia. O passo a passo, a estrutura da resposta e o modelo de pedido estão na skill **`.claude/skills/conversa-por-arquivo/`**. Nada de dados pessoais nesses arquivos.
+
 ## Pastas do repositório
 
 | Pasta | O que é |
