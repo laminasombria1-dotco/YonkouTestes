@@ -20,6 +20,7 @@ import { Bolsa, MOEDAS, sortearDrop, bonusDrop } from './bolsa.js';
 import { afetoDe } from './jardim.js';
 import { Ovo } from './ovo.js';
 import { SomAmbiente } from './som.js';
+import { TelaTeclas } from './tela-teclas.js';
 import {
   ESPECIES, ELEMENTOS, GOLPES, ORDEM_ELEMENTOS, RAROS, NOMES_ESTAGIO, NIVEIS_EVOLUCAO, NIVEIS_EVOLUCAO_RARO, ORDEM_LINHAS_RARAS, NIVEIS_EVOLUCAO_LENDARIO, NOMES_ESTAGIO_LENDARIO,
   criarMonstro, statsDe, vidaMaxAntiga, VERSAO_ATRIBUTOS, papelDe, xpParaProximo, xpDaVitoria, verificarEvolucao, formasDaLinha, fracoContra,
@@ -175,6 +176,7 @@ class Jogo {
     window.addEventListener('pagehide', () => { this.salvar(); this.enviarNuvem(true, true); });
     // Fase 4: o som ambiente de cada bioma (som.js). Só começa no primeiro toque (regra do navegador e do Android).
     this.som = new SomAmbiente();
+    this.telaTeclas = new TelaTeclas();
     for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => this.som.destravar(), true);
     this.atualizarBotaoSom();
     this.quadro();
@@ -296,6 +298,7 @@ class Jogo {
       else if (acao === 'inicio') this.voltarAoInicio();
       else if (acao === 'qualidade') this.trocarQualidade();
       else if (acao === 'som') { this.som.trocarVolume(); this.atualizarBotaoSom(); }
+      else if (acao === 'teclas') this.telaTeclas.abrir();
       else if (acao === 'sair') this.sairDoJogo();
       else if (acao === 'voltar-saida') $('#tela-saida').hidden = true;
     }));
@@ -426,6 +429,7 @@ class Jogo {
   // Devolve 'sair' quando não há mais nada para fechar (o app Android então fecha).
   voltar() {
     if (!$('#tela-saida').hidden) { $('#tela-saida').hidden = true; return 'ok'; }
+    if (this.telaTeclas.aberta) { this.telaTeclas.fechar(); return 'ok'; }
     if (!$('#menu-pausa').hidden) { this.fecharMenu(); return 'ok'; }
     if (this.gm?.fecharPainel()) return 'ok';
     if (this.bolsa.fechar()) return 'ok';

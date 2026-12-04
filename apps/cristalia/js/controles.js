@@ -5,25 +5,19 @@
 //        Dois toques rápidos no controle de câmera: volta a câmera para trás do personagem.
 //        + botões na tela (qualquer elemento com data-acao="...").
 // Mouse: arrastar gira a câmera; a rodinha aproxima e afasta.
-// Teclado: WASD/setas andam, J K L (ou 1 2 3) golpes, Espaço esquiva,
-//          C cristal, V próximo cristal, Q trocar, F fugir,
+// Teclado (padrão; dá para trocar no menu de pausa, js/teclas.js): WASD/setas andam, J K L (ou 1 2 3) golpes,
+//          Espaço esquiva, C cristal, V próximo cristal, Q trocar, F fugir, P poções, B bolsa,
 //          R invocar/guardar o monstro, T controlar o monstro/voltar ao treinador.
 // O andar é relativo à câmera: "para cima" anda para onde a câmera olha.
 // =============================================================
+import { lerTeclas, montarMapas } from './teclas.js';
 
-const TECLAS_MOV = {
-  KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
-  KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
-};
 // Sensibilidade da câmera (radianos por pixel arrastado)
 const SENS_TOQUE = 0.0065, SENS_MOUSE = 0.005;
 
-const TECLAS_ACAO = {
-  KeyJ: 'golpe0', Digit1: 'golpe0', KeyK: 'golpe1', Digit2: 'golpe1', KeyL: 'golpe2', Digit3: 'golpe2',
-  Space: 'esquiva', ShiftLeft: 'esquiva', KeyC: 'cristal', KeyV: 'proxCristal', KeyQ: 'trocar', KeyF: 'fugir',
-  KeyR: 'pet', KeyT: 'controlar', // monstro invocado: invocar/guardar e controlar/voltar
-  KeyP: 'pocao', KeyB: 'bolsa', // poções (na batalha) e a bolsa (no mapa)
-};
+// As teclas do PC vêm do teclas.js (o jogador troca em Pausa > "Teclas do PC")
+let TECLAS = montarMapas(lerTeclas());
+export function recarregarTeclas() { TECLAS = montarMapas(lerTeclas()); }
 
 // O foco está num campo de texto? (aí W, A, S, D, C, Espaço... são letras, não atalhos)
 const digitando = (e) => !!e.target?.closest?.('input, select, textarea');
@@ -65,8 +59,8 @@ export class Controles {
 
     window.addEventListener('keydown', (e) => {
       if (digitando(e)) return; // escrevendo num campo (login, painel GM): as teclas são letras, não atalhos
-      if (TECLAS_MOV[e.code]) { this.teclas.add(e.code); e.preventDefault(); }
-      const a = TECLAS_ACAO[e.code];
+      if (TECLAS.mov[e.code]) { this.teclas.add(e.code); e.preventDefault(); }
+      const a = TECLAS.acao[e.code];
       if (a) { e.preventDefault(); if (!e.repeat) this.fila.push(a); }
     });
     window.addEventListener('keyup', (e) => this.teclas.delete(e.code));
@@ -173,7 +167,7 @@ export class Controles {
   vetor() {
     let x = 0, z = 0;
     for (const k of this.teclas) {
-      const v = TECLAS_MOV[k];
+      const v = TECLAS.mov[k];
       if (v) { x += v[0]; z += v[1]; }
     }
     if (this.joy.id !== null) {
