@@ -31,6 +31,14 @@ const LIMITE_LISO = 55, LIMITE_OK = 40; // FPS: acima de 55 liso, 40 a 55 ok, ab
 const LENTO_MS = 33.4, ENGASGO_MS = 50;  // quadro lento (abaixo de 30 FPS) e engasgo
 const MODOS_VISIVEIS = new Set(['mundo', 'batalha', 'evolucao', 'colecao']);
 const COR = { liso: '#5fe08a', ok: '#ffd447', pesado: '#ff6b5b' };
+// as causas prováveis de um engasgo (é um palpite pelos números, não uma certeza)
+const CAUSAS = {
+  cena: 'troca de cena', mapa: 'criação de pedaços do mapa', codigo: 'código do jogo (processador)',
+  memoria: 'limpeza de memória (provável)', fora: 'fora do código do jogo (placa de vídeo, sistema ou outro app)',
+};
+const CURTO = { cena: 'cena', mapa: 'mapa', codigo: 'código', memoria: 'memória', fora: 'fora do jogo' };
+const MAX_PIORES = 8;          // quantos engasgos o relatório lista
+const JANELA_TROCA_MS = 1000;  // um engasgo até 1 s depois de trocar de cena conta como "troca de cena"
 const ROTULO = { liso: 'Liso', ok: 'Médio', pesado: 'Pesado' };
 
 const vg = (n, c = 1) => n.toFixed(c).replace('.', ',');
@@ -57,6 +65,12 @@ export class Medidor {
     this.cpu = new Float32Array(MAX_QUADROS);
     this.n = 0; this.cab = 0;
     this.t0 = 0; this.ult = 0; this.proxAtualizar = 0; this.intervaloAtual = 0; this.pularQuadro = true;
+    this.saiu = false; // a aba foi para segundo plano (o tempo parado não conta)
+    document.addEventListener('visibilitychange', () => { this.saiu = true; });
+    // o que o quadro anterior fez (o engasgo de agora foi causado pelo trabalho do quadro de antes)
+    this.ant = { cpu: 0, ger: 0, msGer: 0 };
+    this.gerPass = 0; this.msPass = 0; this.modoPass = null; this.masmPass = false;
+    this.tTroca = -1e9; this.trocaDesc = ''; this.heapAnt = 0; this.ultimaCausa = ''; this.tUltimaCausa = 0;
     this.hist = new Float32Array(BARRAS); this.nHist = 0; // tempo médio por quadro a cada 0,5 s
     this.zerarSessao();
     this.montar();
@@ -120,7 +134,7 @@ export class Medidor {
 
   // ---------- a sessão (média desde que o medidor foi ligado) ----------
   zerarSessao() {
-    this.sessao = { segundos: 0, quadros: 0, soma: 0, pior: 0, lentos: 0, engasgos: 0, bins: new Uint32Array(201), somaCalls: 0, somaTri: 0, maxCalls: 0, maxTri: 0, nAmostras: 0 };
+    this.sessao = { segundos: 0, quadros: 0, soma: 0, pior: 0, lentos: 0, engasgos: 0, bins: new Uint32Array(201), somaCalls: 0, somaTri: 0, maxCalls: 0, maxTri: 0, nAmostras: 0, causas: {}, piores: [] };
   }
 
   // ---------- chamado pelo laço do jogo (main.js > quadro) ----------
@@ -129,8 +143,9 @@ export class Medidor {
     const agora = this.t0 = performance.now();
     const iv = this.ult ? agora - this.ult : 0;
     this.ult = agora;
-    // o 1º quadro, o voltar de outra aba ou de uma tela parada não contam
-    if (iv <= 0 || iv > 1000 || document.hidden) { this.pularQuadro = true; return; }
+    // o 1º quadro e o voltar de outra aba (app em segundo plano) não contam; uma parada longa com o jogo na tela conta
+    const voltou = this.saiu; this.saiu = false;
+    if (iv <= 0 || document.hidden || voltou) { this.pularQuadro = true; return; }
     this.pularQuadro = false;
     this.iv[this.cab] = iv; this.ts[this.cab] = agora;
     this.intervaloAtual = iv;
@@ -139,22 +154,58 @@ export class Medidor {
     if (this.modo === 'desligado') return;
     const agora = performance.now();
     if (!this.pularQuadro) {
-      this.cpu[this.cab] = agora - this.t0;
+      const cpu = this.cpu[this.cab] = agora - this.t0;
       this.cab = (this.cab + 1) % MAX_QUADROS;
       if (this.n < MAX_QUADROS) this.n++;
-      this.contarSessao(this.intervaloAtual);
+      const contou = this.contarSessao(this.intervaloAtual);
+      this.acompanhar(agora, cpu, contou);
     }
     if (agora >= this.proxAtualizar) { this.proxAtualizar = agora + ATUALIZAR_MS; this.atualizar(agora); }
   }
   contarSessao(iv) {
     const j = this.jogo;
-    if (!MODOS_VISIVEIS.has(j.modo) || j.modo === 'evolucao' || j.modo === 'colecao' || j.emPe) return; // a sessão só conta mapa e batalha
+    if (!MODOS_VISIVEIS.has(j.modo) || j.modo === 'evolucao' || j.modo === 'colecao' || j.emPe) return false; // a sessão só conta mapa e batalha
     const s = this.sessao;
     s.segundos += iv / 1000; s.quadros++; s.soma += iv;
     if (iv > s.pior) s.pior = iv;
     if (iv > LENTO_MS) s.lentos++;
     if (iv > ENGASGO_MS) s.engasgos++;
     s.bins[Math.min(200, Math.round(iv))]++;
+    return true;
+  }
+
+  // ---------- o registro dos engasgos: quando, quanto, onde e a causa provável ----------
+  // Chamado a cada quadro, só com contas simples (nada é criado, a não ser quando há um engasgo).
+  acompanhar(agora, cpu, contou) {
+    const j = this.jogo, st = j.mundo?.chunks?.stats;
+    const ger = st ? st.gerados - this.gerPass : 0, msGer = st ? st.msTotal - this.msPass : 0;
+    if (st) { this.gerPass = st.gerados; this.msPass = st.msTotal; }
+    const modo = j.modo, masm = !!j.mundo?.masmorras?.ativa;
+    if (this.modoPass !== null && (modo !== this.modoPass || masm !== this.masmPass)) { // trocou de cena
+      this.tTroca = agora;
+      this.trocaDesc = masm !== this.masmPass ? (masm ? 'entrou numa masmorra ou dungeon' : 'saiu da masmorra ou dungeon') : `${this.modoPass} para ${modo}`;
+    }
+    this.modoPass = modo; this.masmPass = masm;
+    const iv = this.intervaloAtual;
+    if (contou && iv > ENGASGO_MS) this.registrarEngasgo(agora, iv, modo, masm);
+    this.ant.cpu = cpu; this.ant.ger = ger; this.ant.msGer = msGer;
+  }
+  registrarEngasgo(agora, ms, modo, masm) {
+    const s = this.sessao, a = this.ant;
+    let causa;
+    if (agora - this.tTroca < JANELA_TROCA_MS) causa = 'cena';
+    else if (a.ger > 0 && a.msGer >= Math.max(8, a.cpu * 0.4)) causa = 'mapa';
+    else if (a.cpu >= ms * 0.6) causa = 'codigo';
+    else if (performance.memory && this.heapAnt && performance.memory.usedJSHeapSize < this.heapAnt - 1.5 * 1048576) causa = 'memoria';
+    else causa = 'fora';
+    s.causas[causa] = (s.causas[causa] || 0) + 1;
+    this.ultimaCausa = CURTO[causa]; this.tUltimaCausa = agora;
+    const lista = s.piores;
+    if (lista.length < MAX_PIORES || ms > lista[lista.length - 1].ms) {
+      lista.push({ t: s.segundos, ms, cpu: a.cpu, ger: a.ger, msGer: a.msGer, modo: masm ? 'masmorra/dungeon' : modo, zona: this.jogo.mundo?.zonaAvisada || '', causa, troca: causa === 'cena' ? this.trocaDesc : '' });
+      lista.sort((x, y) => y.ms - x.ms);
+      if (lista.length > MAX_PIORES) lista.length = MAX_PIORES;
+    }
   }
 
   // ---------- as contas (2 vezes por segundo) ----------
@@ -198,9 +249,10 @@ export class Medidor {
       if (info.render.calls > sessao.maxCalls) sessao.maxCalls = info.render.calls;
       if (info.render.triangles > sessao.maxTri) sessao.maxTri = info.render.triangles;
     }
+    if (performance.memory) this.heapAnt = performance.memory.usedJSHeapSize; // para perceber a limpeza de memória num engasgo
     if (this.modo !== 'detalhado') return;
     this.texto('quadro', `${vg(msQ)} ms (pior ${vg(w.pior, 0)})`);
-    this.texto('eng', `${w.engasgos} (últimos 2 s)`);
+    this.texto('eng', `${w.engasgos}${agora - this.tUltimaCausa < 8000 ? ' · último: ' + this.ultimaCausa : ''}`);
     this.texto('cpu', `${vg(msCpu)} ms (${Math.round(msCpu / msQ * 100)}%)`);
     this.texto('calls', String(info.render.calls));
     this.texto('tri', mil(info.render.triangles));
@@ -246,6 +298,8 @@ export class Medidor {
     } catch { /* sem a informação */ }
     const q = QUALIDADES[j.mundo?.chunks?.nomeQ]?.nome || '?';
     const p1 = this.percentilPior();
+    const movel = /Mali|Adreno|PowerVR|Apple/i.test(gpu) || (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad/i.test(navigator.userAgent));
+    const pc = /SwiftShader|NVIDIA|GeForce|Radeon|Intel|Direct3D|llvmpipe/i.test(gpu) && !movel;
     const linhas = ['Relatório do medidor de desempenho (Cristalia)'];
     if (!s.quadros) { linhas.push('Ainda sem dados: jogue um pouco no mapa ou na batalha com o medidor ligado.'); }
     else {
@@ -259,11 +313,24 @@ export class Medidor {
         `Desenhos: média ${s.nAmostras ? Math.round(s.somaCalls / s.nAmostras) : '--'}, máximo ${s.maxCalls}`,
         `Triângulos: média ${s.nAmostras ? mil(s.somaTri / s.nAmostras) : '--'}, máximo ${mil(s.maxTri)}`,
       );
+      if (s.piores.length) {
+        linhas.push('', 'Engasgos por causa provável (é um palpite pelos números):');
+        for (const id of Object.keys(CAUSAS)) if (s.causas[id]) linhas.push(`  - ${CAUSAS[id]}: ${s.causas[id]}`);
+        linhas.push(`Os ${s.piores.length} piores engasgos (quando · duração · onde · causa provável):`);
+        s.piores.forEach((e, i) => {
+          const extra = [`processador do quadro anterior ${vg(e.cpu, 0)} ms`];
+          if (e.ger > 0) extra.push(`mapa criou ${e.ger} pedaço${e.ger > 1 ? 's' : ''} (${vg(e.msGer, 0)} ms)`);
+          linhas.push(`  ${i + 1}) ${tempo(e.t)} · ${vg(e.ms, 0)} ms · ${e.modo}${e.zona ? ', ' + e.zona : ''} · ${CAUSAS[e.causa]}${e.troca ? ' (' + e.troca + ')' : ''} · ${extra.join(' · ')}`);
+        });
+        linhas.push('');
+      }
     }
     linhas.push(
       `Qualidade do jogo: ${q} · ${vg(r.getPixelRatio())}× pixels · imagem ${r.domElement.width}×${r.domElement.height}`,
       `Aparelho: ${navigator.hardwareConcurrency || '?'} núcleos · ${navigator.deviceMemory ? '~' + navigator.deviceMemory + ' GB' : 'memória ?'} · tela ${screen.width}×${screen.height} · placa de vídeo: ${gpu}`,
-      'Atenção: vale para o aparelho que gerou este relatório (no computador, não é o celular).',
+      movel ? 'Origem: aparelho móvel (a placa de vídeo é de celular ou tablet).'
+        : pc ? 'Atenção: este relatório parece vir de um computador, não do celular: não vale como medida do celular.'
+          : 'Atenção: não deu para saber se veio do celular ou do computador. Só vale como medida do celular se vier dele.',
     );
     return linhas.join('\n');
   }
