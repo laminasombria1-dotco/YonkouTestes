@@ -1571,7 +1571,9 @@ class Jogo {
       cena = this.cenaEvo.cena; camera = this.cenaEvo.camera;
     } else if (this.modo === 'mundo') {
       const pausado = this.painelAberto || emPe;
+      const aM = this.medidor?.agora(); // (medidor: quanto o mapa gasta por quadro)
       this.mundo.atualizar(dt, this.ctrl, this.t, pausado);
+      this.medidor?.secao('mundo', aM);
       if (this.modo === 'mundo') this.pet.atualizar(dt, this.ctrl, this.t, pausado);
       this.atualizarRelogio();
       if (this.modo === 'mundo' && this.ctrl.consumir('bolsa')) { if (this.bolsa.aberta) this.bolsa.fechar(); else if (!this.painelAberto) this.bolsa.abrir(); }
@@ -1594,7 +1596,11 @@ class Jogo {
     if (this.modo === 'batalha' && this.batalha) { cena = this.batalha.cena; camera = this.batalha.camera; }
     if (this.modo === 'evolucao' && this.cenaEvo) { cena = this.cenaEvo.cena; camera = this.cenaEvo.camera; }
     if (cena === this.mundo.cena) this.mundo.pintarCeu(); // o céu (gradiente, sol e lua) acompanha a câmera
+    const aR = this.medidor?.agora();
+    this.medidor?.gpuInicio();
     this.renderer.render(cena, camera);
+    this.medidor?.gpuFim();
+    this.medidor?.secao('render', aR); // (só o tempo do JavaScript para mandar o desenho; a placa de vídeo termina depois)
     this.atualizarNumeros(camera, dt);
     this.gm?.quadro(dt);
     this.ctrl.fimDoQuadro();

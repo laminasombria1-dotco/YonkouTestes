@@ -147,6 +147,9 @@ export class Chunks {
     this.centro = null;
     this.liquidos = [];        // malhas de água e lava (para balançar)
     this.stats = { gerados: 0, apagados: 0, msMax: 0, msTotal: 0 };
+    // Plano 6 (diagnóstico da exploração): só MEDE, não muda nada. Tempo de cada fase da criação de um chunk, por tipo
+    // (floresta, rio, floresta+rio, outro; "longe" = detalhe baixo), quantos foram criados de novo e o custo de apagar.
+    this.diag = { porTipo: {}, vistos: new Set(), regerados: 0, trocasLod: 0, msRegerados: 0, msApagar: 0, nApagar: 0, msAtualizar: 0, msAnimar: 0 };
     this.vegetacao = true;     // a grama 3D (o GM e os testes podem desligar para comparar)
     this.definirQualidade(qualidade);
   }
@@ -166,6 +169,20 @@ export class Chunks {
     this.fila = [];
   }
 
+  // Diagnóstico: onde o jogador está, pelos chunks de detalhe total em volta (3 x 3): floresta, rio, floresta+rio ou outro.
+  // "Rio" = os rios e lagos de água doce (não conta o mar do Arquipélago, a lava, o ácido nem o gelo).
+  cenarioEm(x, z) {
+    const pcx = Math.floor(x / T), pcz = Math.floor(z / T);
+    let flo = false, rio = false;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const ch = this.mapa.get(this.chave(pcx + dx, pcz + dz));
+      if (!ch || ch.lod !== 0) continue;
+      if (ch.flo) flo = true;
+      if (ch.rio) rio = true;
+    }
+    return flo ? (rio ? 'floresta+rio' : 'floresta') : rio ? 'rio' : 'outro';
+  }
+
   chave(cx, cz) { return (cx + 512) * 1024 + (cz + 512); }
   // O chunk faz parte do mundo? (o mapa redondo, a borda e as dungeons)
   existe(cx, cz) {
@@ -180,6 +197,11 @@ export class Chunks {
 
   // ---------- quadro a quadro ----------
   atualizar(x, z) {
+    const tA = performance.now();
+    this.atualizarSemMedir(x, z);
+    this.diag.msAtualizar = performance.now() - tA; // o custo do quadro com a criação dos chunks (medidor)
+  }
+  atualizarSemMedir(x, z) {
     const pcx = Math.floor(x / T), pcz = Math.floor(z / T);
     if (!this.centro || this.centro.cx !== pcx || this.centro.cz !== pcz) this.replanejar(pcx, pcz);
     // teleporte: o chão em volta do jogador precisa existir já
@@ -246,26 +268,51 @@ export class Chunks {
   gerar(cx, cz, lod) {
     const t0 = performance.now();
     const k = this.chave(cx, cz);
-    let ch = this.mapa.get(k);
+    let ch = this.mapa.get(k), nova = false;
     if (!ch) {
+      nova = true;
       ch = { cx, cz, lod: -1, malhas: [], dados: this.decorar(cx, cz) };
       this.mapa.set(k, ch);
       for (const o of ch.dados.obst) this.m.grade.add(o);
     }
+    const t1 = performance.now();
     this.limpar(ch);
     ch.lod = lod;
     ch.nTufos = 0;
     this.criarChao(ch);
+    const t2 = performance.now(), nChao = ch.malhas.length;
     this.criarLiquidos(ch);
+    const t3 = performance.now(), nLiq = ch.malhas.length;
     this.criarObjetos(ch);
+    const t4 = performance.now(), nObj = ch.malhas.length;
     if (ch.lod === 0 && this.vegetacao) { // Fase 2 gráfica: grama, flores e arbustos (só no detalhe total)
       const v = criarVegetacao(ch, this.q.vegetacao, this.oclusoresDo(ch), this.m);
       if (v) { this.adicionar(ch, v); ch.nTufos = v.userData.tufos; }
     }
-    const ms = performance.now() - t0;
+    const t5 = performance.now(), ms = t5 - t0;
     this.stats.gerados++;
     this.stats.msTotal += ms;
     this.stats.msMax = Math.max(this.stats.msMax, ms);
+    this.medirGeracao(ch, k, ms, nova, [t1 - t0, t2 - t1, t3 - t2, t4 - t3, t5 - t4], [nChao, nLiq, nObj]);
+  }
+
+  // Diagnóstico: guarda o custo deste chunk (por tipo) para o relatório do medidor. Não muda o chunk.
+  medirGeracao(ch, k, ms, nova, fases, cortes) {
+    const D = this.diag, tris = (de, ate) => { let n = 0; for (let i = de; i < ate; i++) { const g = ch.malhas[i].geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3; } return n; };
+    const x = (ch.cx + 0.5) * T, z = (ch.cz + 0.5) * T;
+    ch.flo = biomaEm(x, z) === 'planta';
+    ch.tipo = (ch.flo ? (ch.rio ? 'floresta+rio' : 'floresta') : ch.rio ? 'rio' : 'outro') + (ch.lod ? ' (longe)' : '');
+    ch.tris = tris(0, ch.malhas.length);
+    const regerado = nova && D.vistos.has(k); // criado de novo depois de ter sido apagado (refaz também a lista de objetos)
+    D.vistos.add(k);
+    if (regerado) { D.regerados++; D.msRegerados += ms; }
+    if (!nova) D.trocasLod++; // o mesmo chunk refeito com outro nível de detalhe (perto/longe)
+    const e = D.porTipo[ch.tipo] || (D.porTipo[ch.tipo] = { n: 0, ms: 0, max: 0, f: [0, 0, 0, 0, 0], trisChao: 0, trisAgua: 0, trisObj: 0, objs: 0, tufos: 0, regerados: 0, lento: null });
+    e.n++; e.ms += ms; if (regerado) e.regerados++;
+    for (let i = 0; i < 5; i++) e.f[i] += fases[i];
+    e.trisChao += tris(0, cortes[0]); e.trisAgua += tris(cortes[0], cortes[1]); e.trisObj += tris(cortes[1], cortes[2]);
+    e.objs += ch.lod ? 0 : ch.dados.recs.length; e.tufos += ch.nTufos || 0;
+    if (ms > e.max) { e.max = ms; e.lento = { cx: ch.cx, cz: ch.cz, ms, f: fases.slice(), objs: ch.dados.recs.length, tris: ch.tris, regerado }; }
   }
 
   limpar(ch) {
@@ -279,10 +326,12 @@ export class Chunks {
   }
 
   descarregar(ch) {
+    const tD = performance.now();
     this.limpar(ch);
     for (const o of ch.dados.obst) this.m.grade.remover(o);
     this.mapa.delete(this.chave(ch.cx, ch.cz));
     this.stats.apagados++;
+    this.diag.msApagar += performance.now() - tD; this.diag.nApagar++;
   }
 
   adicionar(ch, malha) {
@@ -584,6 +633,7 @@ export class Chunks {
       if (bm === 'raio') continue;                                            // no Gelo os rios são congelados (o chão já é gelo)
       (bm === 'fogo' ? (naBaciaAcida(mx, mz) ? acido : lava) : bm === 'planta' ? aguaF : bm === 'terra' ? aguaO : bm === 'agua' ? aguaA : agua).push(i * E, j * E, ip * E, jp * E);
     }
+    ch.rio = agua.length > 0 || aguaF.length > 0 || aguaO.length > 0; // (diagnóstico: tem rio ou lago de água doce)
     const cw = new THREE.Color();
     const malha = (lista, mat, y, pal) => {
       if (!lista.length) return;
@@ -624,6 +674,11 @@ export class Chunks {
 
   // A água sobe e desce um pouquinho; a lava pulsa
   animar(t) {
+    const tA = performance.now();
+    this.animarSemMedir(t);
+    this.diag.msAnimar = performance.now() - tA; // a água, o vento e as luzes dos materiais (medidor)
+  }
+  animarSemMedir(t) {
     for (const m of this.liquidos) m.position.y = m.userData.y0 + Math.sin(t * 1.3) * 0.05;
     UNI_VEG.uTempo.value = t; // o vento da vegetação (um número só para todos os chunks)
     UNI_MOV.uTempo.value = t; // Fase 4: o vento das árvores e a água (movimento.js)

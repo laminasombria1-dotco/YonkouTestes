@@ -404,3 +404,5 @@ Decisão: esta etapa é **só** o medidor de desempenho. **Sem áudio e sem mode
 Nome "Plano 6" para não se confundir com a "Fase 6 — Formas novas dos raros" acima.
 - [x] **Medidor** (`js/medidor.js`, menu de pausa → "Medidor": Compacto, Detalhado ou Desligado): FPS com semáforo, tempo por quadro, tempo do processador, desenhos, triângulos, texturas, qualidade, memória (Chrome), sessão e "1% piores", gráfico de 24 s e "Copiar relatório". Só mede. Detalhes no README, seção "Plano 6: Medidor de Desempenho".
 - [ ] Falta: rodar no celular de verdade (Helio G95) e mandar o relatório. Só depois disso se decide qualquer ajuste de desempenho.
+- [x] **Diagnóstico da exploração** (pedido "Fase 1: floresta, rio e geração procedural"): o medidor separa cenários (floresta, rio, floresta + rio), conta visitas, divide o tempo do quadro e o custo de criar chunks por tipo e fase, e mede a GPU só se o navegador deixar. **Só instrumentação:** nenhuma otimização foi feita; ela espera o diagnóstico e a autorização do Lâmina.
+- [ ] Falta: o Lâmina rodar os 3 cenários x 3 vezes no celular e mandar o relatório.
