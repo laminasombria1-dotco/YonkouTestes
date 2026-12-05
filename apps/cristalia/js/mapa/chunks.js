@@ -35,6 +35,10 @@ import * as AR from '../biomas/arquipelago.js';
 import * as FL from '../biomas/floresta.js';
 import * as DS from '../biomas/deserto.js';
 import * as VU from '../biomas/vulcao.js';
+import { G } from './grande.js'; // modo de teste ?mundo=grande (null no jogo normal)
+import { objetosDoChunk, obstaculosDoChunk, quantosNoChunk } from './grande-objetos.js';
+// Mundo grande: os grãos da textura de detalhe de cada bioma (areia, grama/terra, neve, rocha)
+const SUP_GRANDE = { campo: [0, 1, 0, 0], raio: [0, 0, 1, 0.2], fogo: [0.1, 0.2, 0, 0.8], planta: [0, 1, 0, 0.1], agua: [0.9, 0.1, 0, 0], terra: [1, 0, 0, 0.1] };
 
 const T = C.tamChunk, DIV = C.divisoes;
 
@@ -187,6 +191,7 @@ export class Chunks {
   // O chunk faz parte do mundo? (o mapa redondo, a borda e as dungeons)
   existe(cx, cz) {
     const x = (cx + 0.5) * T, z = (cz + 0.5) * T;
+    if (G) return Math.abs(x) < G.L / 2 && Math.abs(z) < G.L / 2; // o mapa grande é um quadrado (o mar vai até a borda)
     return Math.hypot(x, z) < RAIO_MUNDO + 34 || foraDungeons(x, z) < 34;
   }
   carregado(x, z) {
@@ -442,6 +447,7 @@ export class Chunks {
   // quanto este ponto quer de cada grão da textura de detalhe. Nada de sorteio: só posição + semente.
   corDoSolo(x, z, y, inc) {
     pontoAtual(x, z);
+    if (G) return this.corDoSoloGrande(x, z);
     const esp = this.corEspecial(x, z, y);
     if (esp) return esp;
     // os biomas do ponto. Na fronteira as cores se MISTURAM (antes cada triângulo sorteava um bioma: ficava pontilhado),
@@ -467,6 +473,18 @@ export class Chunks {
     }
     COR_ACC.multiplyScalar(1 / usado);
     sup(SUP_ACC[0] / usado, SUP_ACC[1] / usado, SUP_ACC[2] / usado, SUP_ACC[3] / usado);
+    return COR_ACC;
+  }
+
+  // Mundo grande: a cor pintada no Blender (cores.bin) e os grãos pela mistura dos biomas
+  corDoSoloGrande(x, z) {
+    G.cor(x, z, COR_ACC);
+    const P = pesosEm(x, z); SUP_ACC.fill(0);
+    for (let i = 0; i < N_PESOS; i++) { if (P[i] < 0.01) continue; const s = SUP_GRANDE[IDS_PESOS[i]]; for (let k = 0; k < 4; k++) SUP_ACC[k] += s[k] * P[i]; }
+    const sf = G.superficie(x, z);
+    if (sf === 9) sup(0.2, 0.2, 0, 0.9); // estrada de pedra
+    else if (sf !== 0) sup(0.2, 0, 0, 0); // fundo de água, lava, gelo: quase liso
+    else sup(SUP_ACC[0], SUP_ACC[1], SUP_ACC[2], SUP_ACC[3]);
     return COR_ACC;
   }
 
@@ -627,7 +645,13 @@ export class Chunks {
       const hmin = Math.min(alturaVertice(i, j), alturaVertice(ip, j), alturaVertice(i, jp), alturaVertice(ip, jp));
       if (hmin > NIVEL_AGUA - 0.02) continue;
       const mx = (i + passo / 2) * E, mz = (j + passo / 2) * E;
-      if (foraDungeons(mx, mz) < 4) continue;                                // as dungeons têm a água delas
+      if (G) { // mundo grande: o tipo de líquido vem do superficie.bin (o mar em volta do Vulcânico é água, não lava)
+        const sf = G.superficie(mx, mz);
+        if (sf === 3) continue;                                               // lago congelado: o chão já é gelo
+        (sf === 8 ? lava : sf === 4 ? acido : sf === 6 ? aguaF : sf === 5 ? aguaO : sf === 2 || sf === 7 ? (biomaEm(mx, mz) === 'planta' ? aguaF : agua) : aguaA).push(i * E, j * E, ip * E, jp * E);
+        continue;
+      }
+      if (foraDungeons(mx, mz) < 4) continue;                              // as dungeons têm a água delas
       if (Math.hypot(mx - LAGOA.x, mz - LAGOA.z) < LAGOA.r + 8) continue;      // o lago escondido tem a dele
       const bm = biomaEm(mx, mz);
       if (bm === 'raio') continue;                                            // no Gelo os rios são congelados (o chão já é gelo)
@@ -700,6 +724,11 @@ export class Chunks {
   // ---------- objetos ----------
   // Junta todas as peças do chunk numa malha só por material (etapa 0). Peça com r.o: gira na ordem YXZ.
   criarObjetos(ch) {
+    if (G) { // mundo grande: as peças do Blender (grande-objetos.js), uma malha por material
+      for (const m of objetosDoChunk(ch.cx, ch.cz, ch.lod, (x, z) => alturaEm(x, z) - 0.05)) this.adicionar(ch, m);
+      ch.nObjetos = quantosNoChunk(ch.cx, ch.cz);
+      return;
+    }
     const grupos = new Map();
     for (const r of ch.dados.recs) {
       if (r.p && ch.lod > 0) continue; // longe: sem objetos pequenos
@@ -780,15 +809,16 @@ export class Chunks {
 
   // Monta a lista de objetos do chunk (e os obstáculos). Sempre igual para o mesmo chunk.
   decorar(cx, cz) {
+    if (G) return { recs: [], obst: obstaculosDoChunk(cx, cz) }; // mundo grande: os objetos vêm do Blender
     const rng = aleatorio(semente3(SEMENTE ^ 0x51ed27, cx, cz));
     const recs = [], obst = [];
     const add = (t, m, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, cor = null, p = false) => recs.push({ t, m, x, y, z, sx, sy, sz, rx, ry, rz, cor, p });
     const ob = (x, z, r) => obst.push({ x, z, r });
     const k = { add, ob, rng, recs, obst };
     for (const p of POIS) if (Math.floor(p.x / T) === cx && Math.floor(p.z / T) === cz) this.pontoDeInteresse(p, k);
-    const G = 8, cel = T / G, dq = this.q.densidade;
-    for (let a = 0; a < G; a++) for (let b = 0; b < G; b++) {
-      const x = (cx * G + a + 0.15 + rng() * 0.7) * cel, z = (cz * G + b + 0.15 + rng() * 0.7) * cel;
+    const NG = 8, cel = T / NG, dq = this.q.densidade;
+    for (let a = 0; a < NG; a++) for (let b = 0; b < NG; b++) {
+      const x = (cx * NG + a + 0.15 + rng() * 0.7) * cel, z = (cz * NG + b + 0.15 + rng() * 0.7) * cel;
       const r1 = rng(), r2 = rng(), r3 = rng(), esc = rng();
       if (!this.livre(x, z)) {
         // os corais do Arquipélago ficam no fundo da água rasa (onde não nasce mais nada)

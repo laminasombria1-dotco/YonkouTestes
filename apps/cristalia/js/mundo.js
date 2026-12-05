@@ -32,6 +32,8 @@ import { interiorEm } from './masmorras/forma.js';
 import { Masmorras } from './masmorras/masmorra.js';
 import { Dungeons } from './dungeons/dungeons.js';
 import { lerQualidade } from './mapa/config.js';
+import { G, BASE_GRANDE } from './mapa/grande.js'; // modo de teste ?mundo=grande (null no jogo normal)
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Ambiente } from './ambiente.js';
 import { jeitoDe, pensar } from './jeitos.js';
 import { ESPECIES, ELEMENTOS, APARICOES, PERIODO_DA_LINHA, DUPLAS, ORDEM_DUPLAS, INTERVALO_DUPLO, CRISTAIS, criarMonstro, statsDe, formaPorNivel, especieDaEscolha, nomeTipo, niveisDeGrupo } from './dados.js';
@@ -99,8 +101,9 @@ const ELEV_SOL = 0.95, AZ_SOL = Math.atan2(LUZ_FIXA.z, LUZ_FIXA.x); // o sol sob
 const R_CEU = 60; // o domo segue a câmera e é desenhado sem teste de profundidade: o tamanho dele não importa
 const _hsl = {}, _dir = new THREE.Vector3(), _luz = new THREE.Vector3();
 // A fonte de cura fica na praça do castelo, no Reino (o novo centro do jogo)
-export const FONTE = REINO.paraMundo(FONTE_REINO.x, FONTE_REINO.z);
-export const NASCER = REINO.paraMundo(NASCER_REINO.x, NASCER_REINO.z);
+// (no mundo grande: a fonte de cristal e a praça do Reino do Blender)
+export const FONTE = G ? { x: 0, z: 40 } : REINO.paraMundo(FONTE_REINO.x, FONTE_REINO.z);
+export const NASCER = G ? { x: G.nascer.x, z: G.nascer.z } : REINO.paraMundo(NASCER_REINO.x, NASCER_REINO.z);
 export const ANG_NASCER = Math.atan2(FONTE.x - NASCER.x, FONTE.z - NASCER.z); // de frente para a fonte e o castelo
 
 export function zonaEm(x, z) {
@@ -139,6 +142,10 @@ export class Mundo {
     this.nomesLugares = [];                                  // lugares com nome próprio na tela (Pântano das Lanternas Azuis...)
     this.pisos = [];                                         // pisos de madeira onde dá para subir e andar (píer e deques da Enseada dos Bangalôs)
     this.refugios = [];                                      // lugares seguros fora do Reino (o Acampamento do Gelo): nenhum selvagem entra
+    // Mundo grande: as peças do mapa pequeno são criadas (outros arquivos usam elas), mas ficam desligadas (desligarPequeno)
+    const marca = () => ({ cena: new Set(this.cena.children), obst: this.obstaculos.length, res: this.reservas.length, nomes: this.nomesLugares.length, pisos: this.pisos.length, ref: this.refugios.length });
+    const pequenos = [];
+    let m0 = marca();
     this.criarAgua();
     this.criarFonte();
     this.dungeon = new CaminhoDasBrasas(this, alturaEm);
@@ -146,16 +153,20 @@ export class Mundo {
     this.dungeons = [this.dungeon, this.floresta];
     this.reino = new Reino(this, alturaEm);
     this.vilas = new Vilas(this); // as 5 vilas (uma em cada bioma), com loja e arena
+    pequenos.push([m0, marca()]);
     this.masmorras = new Masmorras(this); // as masmorras novas: a entrada no mapa e a área separada
     this.dungeonsNovas = new Dungeons(this); // as dungeons (passo 5): 3 por bioma, sorteadas pelo mapa, resetam em 2 h de jogo
+    m0 = marca();
     this.gelo = new BiomaGelo(this); // as peças únicas do Gelo (acampamento, trilha, lago, arco, fonte termal) e a neve caindo
     this.floresta2 = new BiomaFloresta(this); // as peças únicas da Floresta (Catedral das Cortinas, Pontes de Raiz, Pântano das Lanternas Azuis)
     this.deserto = new BiomaDeserto(this); // as peças únicas do Deserto (o caminho até as pirâmides, o oásis, a caravana) e a tempestade de Khamsin
     this.vulcao = new BiomaVulcao(this); // as peças únicas do Vulcânico (a Forja Primordial, o Monte Vael, a Bacia do Vitriol...) e a Chuva de Cinzas
     this.arquipelago = new BiomaArquipelago(this); // as peças únicas do Arquipélago (a Enseada dos Bangalôs, a Ilha da Cachoeira, o farol...), os veleiros e a chuva com arco-íris
+    pequenos.push([m0, marca()]);
     this.exploracao = new Exploracao(this); // Fase 5: monumentos, baús escondidos e o registro do Diário
     this.clima = new ClimaBiomas(this); // a cor do céu e da luz de cada bioma
-    this.criarMontanhas();
+    if (G) this.desligarPequeno(pequenos);
+    else this.criarMontanhas();
     this.criarEstrelas();
     this.criarCeu();
 
@@ -183,7 +194,8 @@ export class Mundo {
     this.bandeiraAnim = 1;
 
     // A casa do jogador: fixa no Reino (lugar CASA_REINO), sobe de nível de 1 a 5
-    const pc = REINO.paraMundo(CASA_REINO.x, CASA_REINO.z);
+    // (no mundo grande a casa e o jardim ficam bem longe, fora do mapa: o Reino de lá é só visual)
+    const pc = G ? { x: 50000, z: 50000 } : REINO.paraMundo(CASA_REINO.x, CASA_REINO.z);
     this.casaPos = { x: pc.x, z: pc.z, rot: CASA_REINO.rot + REINO.giro }; // giro: do desenho do Reino para o mapa
     this.casaAnim = 1;
     this.casa = criarCasa(1);
@@ -224,6 +236,45 @@ export class Mundo {
     this.chunks.carregarTudoPerto(this.pos.x, this.pos.z);
   }
 
+  // ---------- MUNDO GRANDE (?mundo=grande) ----------
+  // Esconde as peças do mapa pequeno (Reino, vilas, dungeons abertas, peças únicas dos biomas) e tira os
+  // obstáculos, pisos, nomes e refúgios delas. Elas continuam existindo (outros arquivos usam), só não aparecem.
+  desligarPequeno(trechos) {
+    for (const [a, b] of trechos) {
+      for (const o of this.cena.children) if (!a.cena.has(o) && b.cena.has(o)) o.visible = false;
+      for (const o of this.obstaculos.slice(a.obst, b.obst)) this.obstaculos.tirar(o);
+      for (const [lista, de, ate] of [[this.reservas, a.res, b.res], [this.nomesLugares, a.nomes, b.nomes], [this.pisos, a.pisos, b.pisos], [this.refugios, a.ref, b.ref]]) {
+        const tirar = new Set(lista.slice(de, ate));
+        for (let i = lista.length - 1; i >= 0; i--) if (tirar.has(lista[i])) lista.splice(i, 1);
+      }
+    }
+    this.pisos.push(...G.pontes); // as pontes do Blender: dá para andar por cima da água
+    this.carregarConstrucoes();
+  }
+
+  // As construções do Blender (Reino, vilas, pontes, pirâmides, Forja, farol...): 6 arquivos, um por região.
+  // Só visual (dá para atravessar). Os materiais viram Lambert, como o resto do jogo (mais leve e com a mesma luz).
+  carregarConstrucoes() {
+    const loader = new GLTFLoader(), leves = new Map();
+    const leve = (m) => {
+      if (!leves.has(m)) {
+        const n = new THREE.MeshLambertMaterial({ color: m.color, vertexColors: !!m.vertexColors, side: m.side });
+        if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.01) { n.emissive.copy(m.emissive); n.emissiveIntensity = Math.min(m.emissiveIntensity ?? 1, 1.5); }
+        leves.set(m, n);
+      }
+      return leves.get(m);
+    };
+    for (const nome of ['reino', 'gelo', 'vulcao', 'floresta', 'arquipelago', 'deserto']) {
+      loader.loadAsync(`${BASE_GRANDE}modelos/construcoes_${nome}.glb`).then((gltf) => {
+        const cena = gltf.scene;
+        cena.traverse((o) => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(leve) : leve(o.material); } });
+        cena.position.y = G.DY; // a água do Blender (0) vai para o nível da água do jogo
+        cena.name = 'construcoes_' + nome;
+        this.cena.add(cena);
+      }).catch((e) => console.warn('Mundo grande: não deu para carregar as construções de', nome, e));
+    }
+  }
+
   // A água dos rios e lagos vem nos chunks; aqui só o lago escondido da Floresta (verde-água)
   criarAgua() {
     const a = new THREE.Mesh(
@@ -250,8 +301,12 @@ export class Mundo {
     this.cena.add(this.estrelas);
   }
 
+  // Mundo grande: dentro da muralha do Reino do Blender (área segura, sem monstros)
+  noReinoGrande() { return !!G && Math.hypot(this.pos.x, this.pos.z) < G.raioReino; }
+
   pontoLivre(x, z, folga) {
     if (Math.hypot(x, z) < 13) return false;
+    if (G && Math.hypot(x, z) < G.raioReino + 5) return false; // mundo grande: nada nasce dentro da muralha do Reino
     if (interiorEm(x, z)) return false; // as masmorras novas cuidam dos monstros delas
     if (TRACADOS.some((t) => t.reservado(x, z))) return false; // as dungeons e o Reino se decoram sozinhos
     if (naEstrada(x, z, folga)) return false; // a Estrada Real fica livre
@@ -355,7 +410,8 @@ export class Mundo {
     novo(CRISTAL_ESCONDIDO.x, CRISTAL_ESCONDIDO.z, 1); // no píer do lago da Floresta (começa como Cristal Forte)
     for (const sg of SEGREDOS) novo(sg.x, sg.z, sg.tipo);
     let n = 0;
-    for (let tent = 0; tent < 3000 && n < N_CRISTAIS; tent++) {
+    const total = G ? 600 : N_CRISTAIS; // o mundo grande tem ~34 vezes mais terra: mais cristais (só os perto são desenhados)
+    for (let tent = 0; tent < (G ? 20000 : 3000) && n < total; tent++) {
       const a = rng() * Math.PI * 2, d = Math.sqrt(rng()) * (RAIO_MUNDO - 10);
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (!this.pontoLivre(x, z, 1.5) || this.cristais.some((c) => Math.hypot(c.x - x, c.z - z) < 14)) continue;
@@ -503,7 +559,7 @@ export class Mundo {
     for (let i = 0; i < MAX_SELVAGENS - 4 && this.selvagens.filter((o) => !o.dungeon && !o.chefe && !o.regiao).length < MAX_SELVAGENS - 1; i++) this.spawnarSelvagem(false);
     for (let i = 0; i < gruposDesejados(this.mediaEquipe()); i++) this.spawnarGrupo();
     for (const d of this.dungeons || []) for (const a of d.acampamentos) a.grupo = null;
-    for (const d of this.dungeons || []) d.aoCarregar?.(); // o chefe de cada masmorra volta como estava salvo
+    for (const d of (G ? [] : this.dungeons || [])) d.aoCarregar?.(); // o chefe de cada masmorra volta como estava salvo (no mundo grande as dungeons abertas antigas não existem)
     this.povoando = false;
   }
 
@@ -1033,11 +1089,13 @@ export class Mundo {
     // chunks: cria os novos em volta (aos poucos) e apaga os que ficaram longe
     this.chunks.atualizar(this.pos.x, this.pos.z);
     this.chunks.animar(t);
-    this.gelo.atualizar(dt, t);
-    this.floresta2.atualizar(dt, t);
-    this.deserto.atualizar(dt, t, pausado);
-    this.vulcao.atualizar(dt, t, pausado);
-    this.arquipelago.atualizar(dt, t, pausado);
+    if (!G) { // (no mundo grande as peças únicas dos biomas do mapa pequeno ficam desligadas)
+      this.gelo.atualizar(dt, t);
+      this.floresta2.atualizar(dt, t);
+      this.deserto.atualizar(dt, t, pausado);
+      this.vulcao.atualizar(dt, t, pausado);
+      this.arquipelago.atualizar(dt, t, pausado);
+    }
     this.ambiente.atualizar(dt, t, pausado);
     this.exploracao.atualizar(dt, t, pausado);
 
@@ -1053,7 +1111,7 @@ export class Mundo {
       if (this.jogo.estado) this.jogo.aviso(this.periodo === 'noite' ? 'Anoiteceu. Monstros de Lua e Trevas saíram!' : 'Amanheceu. Monstros de Sol e Luz estão por aí!');
     }
     const vilaAqui = this.vilas.vilaEm(this.pos.x, this.pos.z), refugioAqui = this.refugioEm(this.pos.x, this.pos.z);
-    const nomeZona = this.masmorras.ativa ? this.masmorras.ativa.nomeAqui() : vilaAqui ? vilaAqui.nome : refugioAqui ? refugioAqui.nome : (this.lugarNomeado(this.pos.x, this.pos.z) || (REINO.perto(this.pos.x, this.pos.z) ? 'Reino' : naEstrada(this.pos.x, this.pos.z) ? 'Estrada Real' : NOMES_ZONA[zonaAtual === 'agua' && biomaEm(this.pos.x, this.pos.z) === 'agua' ? 'arquipelago' : zonaAtual]));
+    const nomeZona = this.masmorras.ativa ? this.masmorras.ativa.nomeAqui() : vilaAqui ? vilaAqui.nome : refugioAqui ? refugioAqui.nome : (this.lugarNomeado(this.pos.x, this.pos.z) || (REINO.perto(this.pos.x, this.pos.z) || this.noReinoGrande() ? 'Reino' : naEstrada(this.pos.x, this.pos.z) ? 'Estrada Real' : NOMES_ZONA[zonaAtual === 'agua' && biomaEm(this.pos.x, this.pos.z) === 'agua' ? 'arquipelago' : zonaAtual]));
     if (this.zonaAvisada !== nomeZona) {
       this.zonaAvisada = nomeZona;
       if (this.jogo.estado) this.jogo.mostrarZona(nomeZona);
@@ -1061,20 +1119,20 @@ export class Mundo {
 
     const est = this.jogo.estado;
     // Fonte de cura (na praça do castelo)
-    const naFonte = est && Math.hypot(this.pos.x - FONTE.x, this.pos.z - FONTE.z) < 4.8;
+    const naFonte = !G && est && Math.hypot(this.pos.x - FONTE.x, this.pos.z - FONTE.z) < 4.8; // (no mundo grande o Reino é só visual: sem cura)
     if (naFonte && this.jogo.precisaCura()) {
       this.jogo.curarEquipe();
       this.jogo.aviso('A fonte do castelo curou sua equipe!');
     }
     // A fogueira do Acampamento do Gelo também cura
-    if (est && this.gelo.pertoDaFogueira(this.pos.x, this.pos.z) && this.jogo.precisaCura()) {
+    if (!G && est && this.gelo.pertoDaFogueira(this.pos.x, this.pos.z) && this.jogo.precisaCura()) {
       this.jogo.curarEquipe();
       this.jogo.aviso('A fogueira do acampamento aqueceu e curou sua equipe!');
     }
 
     // Bandeira: animação de fincar, o pano balançando e a área segura (ela não cura)
     // área segura: em volta da bandeira, na Estrada Real e no Reino
-    const naAreaSegura = this.distanciaBandeira() < AREA_SEGURA_BANDEIRA || naEstrada(this.pos.x, this.pos.z, -2) || REINO.perto(this.pos.x, this.pos.z) || !!this.vilas.vilaEm(this.pos.x, this.pos.z, 2) || !!this.refugioEm(this.pos.x, this.pos.z, 2);
+    const naAreaSegura = this.distanciaBandeira() < AREA_SEGURA_BANDEIRA || naEstrada(this.pos.x, this.pos.z, -2) || REINO.perto(this.pos.x, this.pos.z) || this.noReinoGrande() || !!this.vilas.vilaEm(this.pos.x, this.pos.z, 2) || !!this.refugioEm(this.pos.x, this.pos.z, 2);
     if (this.bandeiraPos) {
       if (this.bandeiraAnim < 1) {
         this.bandeiraAnim = Math.min(1, this.bandeiraAnim + dt * 2.5);
@@ -1150,7 +1208,7 @@ export class Mundo {
     }
 
     // Dungeons abertas: acampamentos, monstros soltos, chefe e clima
-    for (const d of this.dungeons) d.atualizar(dt, t);
+    if (!G) for (const d of this.dungeons) d.atualizar(dt, t); // (no mundo grande as dungeons abertas antigas não existem)
     // Masmorras novas: a entrada no mapa ou, lá dentro, as etapas, os portões e o chefe
     this.masmorras.atualizar(dt, t, pausado);
     this.dungeonsNovas.atualizar(dt, t, pausado); // as entradas das dungeons (lá dentro, quem cuida é o this.masmorras)
@@ -1200,9 +1258,11 @@ export class Mundo {
       }
     }
 
+    let lj = null, dLoja = Infinity, tp = null, tv = null;
+    if (!G) { // (no mundo grande: sem arenas e lojas, o Reino e as vilas do Blender são só visuais)
     // Treinadores da arena do Reino: encostou na frente da plataforma, ele fala (ou começa a luta)
     this.reino.atualizar(dt, t);
-    const tp = est ? this.reino.treinadorPerto(this.pos.x, this.pos.z) : null;
+    tp = est ? this.reino.treinadorPerto(this.pos.x, this.pos.z) : null;
     if (tp && tp.d < 1.4 && this.reino.armado[tp.i] && !pausado && this.graca <= 0 && !protegido) {
       this.reino.desarmar(tp.i);
       this.jogo.encostouNoTreinador(tp.i);
@@ -1211,7 +1271,7 @@ export class Mundo {
 
     // Treinadores das arenas das vilas (os mesmos passos do Reino)
     this.vilas.atualizar(dt, t);
-    const tv = est ? this.vilas.treinadorPerto(this.pos.x, this.pos.z) : null;
+    tv = est ? this.vilas.treinadorPerto(this.pos.x, this.pos.z) : null;
     if (tv && tv.d < 1.4 && tv.p.armado && !pausado && this.graca <= 0 && !protegido) {
       tv.p.armado = false;
       this.jogo.encostouNoTreinadorDaVila(tv.vila.id, tv.i);
@@ -1219,10 +1279,11 @@ export class Mundo {
     }
 
     // Lojas de poções (a barraca listrada do Reino e a de cada vila): encostou na frente, a loja abre
-    let lj = this.reino.loja, dLoja = est && lj ? Math.hypot(this.pos.x - lj.x, this.pos.z - lj.z) : Infinity;
+    lj = this.reino.loja; dLoja = est && lj ? Math.hypot(this.pos.x - lj.x, this.pos.z - lj.z) : Infinity;
     for (const l of this.vilas.lojas) { const d = est ? Math.hypot(this.pos.x - l.x, this.pos.z - l.z) : Infinity; if (d < dLoja) { dLoja = d; lj = l; } }
     if (dLoja > 3) this.reino.armadoLoja = true;
     if (dLoja < 1.6 && this.reino.armadoLoja !== false && !pausado) { this.reino.armadoLoja = false; this.jogo.bolsa.abrirLoja(lj.nome || null); }
+    } // (fim do "só no mapa normal")
 
     // Encontro!
     const raioEncontro = maisPerto?.grupoDe ? 0.9 : 0.9 + (maisPerto ? ESPECIES[maisPerto.dados.especie].raio : 0);

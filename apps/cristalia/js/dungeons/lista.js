@@ -11,6 +11,7 @@
 // Os desenhos de cada variação ficam um arquivo cada (ex.: arq-arcos.js).
 // =============================================================
 import { MASMORRAS_NOVAS } from '../dados.js';
+import { G } from '../mapa/grande.js'; // modo de teste ?mundo=grande (null no jogo normal)
 import { ARQ_ARCOS } from './arq-arcos.js';
 import { ARQ_FAROL } from './arq-farol.js';
 import { ARQ_GALEOES } from './arq-galeoes.js';
@@ -26,7 +27,7 @@ export const DUNGEON = {
   vagas: 3,                 // dungeons ativas por bioma
   reset: 2 * 60 * 60,       // 2 horas de tempo de jogo depois de vencer o Rei
   descobrir: 25,            // a essa distância da entrada você "descobre" a dungeon
-  origem: { x: 1800, z: 2600 }, // onde a área separada é montada (longe do mapa e das masmorras)
+  origem: G ? { x: 20000, z: 2600 } : { x: 1800, z: 2600 }, // onde a área separada é montada (longe do mapa e das masmorras; no mundo grande, mais longe ainda)
   extraGrupo: 1,            // cada grupo seguinte vem +1 nível
   // prêmio do Rei (decisão do Lâmina): 1 Cristal Forte, 20% de um Supremo, 80 + 10 de ouro por
   // nível da sua equipe e a sorte de Galho Raro e Asa do Anjo (DROPS.reiDungeon, bolsa.js)

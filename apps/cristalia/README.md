@@ -897,6 +897,16 @@ Tudo dá para ajustar lá: a semente, o tamanho do mundo, o tamanho dos chunks, 
 
 **Trocar a semente (ou a `versaoMapa`) muda o mapa de todo mundo:** o jogo salvo de quem estava em outro mapa acorda no castelo, com a bandeira na mochila (os monstros, itens e níveis não mudam).
 
+### Mundo grande (modo de teste, `?mundo=grande`)
+
+O mapa de 38,2 km² feito no Blender, para testar: abra `http://localhost:8765/?mundo=grande`. Sem isso no endereço, o jogo é o de sempre.
+- Os dados ficam em `mundo-grande/` (veja `mundo-grande/LEIA-ME.md`) e só são baixados com o modo ligado.
+- `js/mapa/grande.js` lê o mapa antes do resto (altura, bioma, superfície, cores, lugares, pontes); `js/mapa/grande-objetos.js` desenha as árvores e pedras do Blender por chunk (uma malha por material).
+- O Reino, as vilas e as peças únicas dos biomas do mapa pequeno ficam desligados (`desligarPequeno` no `mundo.js`): o Reino e as vilas do Blender são **só visuais** (sem loja, arena, casa nem cura). Dá para atravessar as construções do Blender.
+- As pontes do Blender viram pisos (`mundo.pisos`): é por elas que se sai do Reino para cada bioma.
+- As masmorras e as dungeons ficam nos lugares do `mapa.json`; as áreas separadas vão para x = 20.000.
+- Jogo salvo separado (`cristalia-save-grande-v1:<conta>`), que **nunca** vai para a nuvem.
+
 ### Para os monstros de cada bioma (futuro)
 
 `zonaEm(x, z)` (em `js/mundo.js`) diz a região de cada ponto (`campo`, `planta`, `terra`, `raio`, `fogo`, `agua`) e `APARICOES` (em `js/dados.js`) diz quem aparece em cada uma. Para pôr monstros novos num bioma, basta mudar `APARICOES`.

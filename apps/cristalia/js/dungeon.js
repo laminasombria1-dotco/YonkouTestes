@@ -24,6 +24,7 @@ import { furoTodo, ALTURA_FURO } from './biomas/comum.js';
 import { criarModelo, criarCoroa, animarModelo, criarAuraDupla } from './modelos.js';
 import { ESPECIES, ELEMENTOS, DUNGEONS, MASMORRA, niveisDaEtapa, nivelDoChefe, criarMonstro, statsDe, formaPorNivel, especieDaEscolha, dadosMasmorra, sortearChefe } from './dados.js';
 import { SAIDAS, RAIO_MUNDO, ANG_REINO, RAIO_REINO, alturaBase } from './mapa/gerador.js';
+import { G } from './mapa/grande.js'; // modo de teste ?mundo=grande (null no jogo normal)
 
 const MAX_SOLTOS = 7;            // monstros soltos dentro de cada dungeon
 const RESPAWN_ACAMPAMENTO = 120; // segundos até um acampamento vencido ter outro grupo
@@ -203,6 +204,15 @@ class ReinoCentral {
 export const REINO = new ReinoCentral();
 
 export const TRACADOS = [BRASAS, RAIZES, REINO];
+// Mundo grande (?mundo=grande): as dungeons abertas antigas e a forma do Reino pequeno não existem lá.
+// Os traçados continuam na lista (outros arquivos usam TRACADOS[0] e [1]), mas não ocupam nenhum lugar.
+if (G) for (const t of TRACADOS) {
+  t.perto = t.dentro = t.reservado = t.semCasa = t.livre = () => false;
+  t.fora = () => 1e9;
+  t.altura = (x, z, h) => h;
+  t.prender = (p) => ({ x: p.x, z: p.z });
+  t.empurrar = () => {};
+}
 
 // Funções para o mapa: juntam as duas dungeons
 export function tracadoPerto(x, z) { return TRACADOS.find((t) => t.perto(x, z)) || null; }

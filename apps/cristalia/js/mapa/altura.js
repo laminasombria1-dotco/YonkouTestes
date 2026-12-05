@@ -9,6 +9,7 @@ import { CONFIG_MAPA } from './config.js';
 import { alturaBase, biomaEm, RAIO_MUNDO, NIVEL_AGUA, FUNDO_BLOQUEIO } from './gerador.js';
 import { alturaDungeons, foraDungeons } from '../dungeon.js';
 import { interiorEm } from '../masmorras/forma.js';
+import { G } from './grande.js'; // modo de teste ?mundo=grande (null no jogo normal)
 
 export const ESPACO = CONFIG_MAPA.tamChunk / CONFIG_MAPA.divisoes; // metros entre os pontos da grade
 const cache = new Map();
@@ -17,6 +18,7 @@ const cache = new Map();
 function alturaContinua(x, z) {
   const f = interiorEm(x, z); // dentro de uma masmorra nova (área separada): quem manda é ela
   if (f) return f.altura(x, z);
+  if (G) return alturaBase(x, z); // mundo grande: só o chão do Blender (sem dungeons abertas nem borda redonda)
   let h = alturaDungeons(x, z, alturaBase(x, z));
   const fora = Math.min(Math.hypot(x, z) - (RAIO_MUNDO - 6), foraDungeons(x, z));
   if (fora > 0) h += Math.min(18, fora * 0.9);
@@ -50,6 +52,7 @@ export function alturaEm(x, z) {
 export function bloqueadoEm(x, z) {
   if (interiorEm(x, z)) return false; // as masmorras novas cuidam disso sozinhas
   const h = alturaEm(x, z);
+  if (G) { const s = G.superficie(x, z); return s === 8 || s === 4 || (h < NIVEL_AGUA + 0.05 && h < FUNDO_BLOQUEIO); } // lava, ácido e água funda
   if (h >= NIVEL_AGUA + 0.05) return false;
   if (foraDungeons(x, z) < 6) return false; // dentro das dungeons quem manda é a dungeon
   if (h < FUNDO_BLOQUEIO) return true;

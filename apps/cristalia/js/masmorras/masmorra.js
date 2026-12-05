@@ -18,6 +18,7 @@ import { Lote, Bloco, GEO, aleatorio, sortear } from '../dungeon.js';
 import { furoNosAltos } from '../biomas/comum.js';
 import { alturaEm, alturaVertice, ESPACO, esquecerAlturas } from '../mapa/altura.js';
 import { LUGARES } from '../mapa/gerador.js';
+import { G } from '../mapa/grande.js'; // modo de teste ?mundo=grande (null no jogo normal)
 import {
   ESPECIES, ELEMENTOS, MASMORRAS_NOVAS, com, MASMORRA, MASMORRA_NOVA, niveisMasmorraNova, nivelChefeMasmorraNova,
   criarMonstro, statsDe, especieDaEscolha, dadosMasmorra, sortearChefe,
@@ -41,7 +42,7 @@ const TAM_PISO = 24;            // quadrados do chão por pedaço (24 × 2,67 m 
 const TAM_LOTE = 90;            // os enfeites são juntados em quadrados de 90 m (menos desenhos por quadro)
 const DIST_DESCOBRIR = 22;      // a essa distância da entrada, você "descobre" a masmorra
 // Cada masmorra nova fica num lugar próprio, bem longe do mapa (o mapa tem 390 m de raio)
-const ORIGEM_X = 1800, ESPACO_ORIGENS = 900;
+const ORIGEM_X = G ? 20000 : 1800, ESPACO_ORIGENS = 900; // (mundo grande: o mapa vai até 3090, então as áreas separadas vão mais longe)
 
 const c3 = new THREE.Color(), c4 = new THREE.Color();
 const lerpAng = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
@@ -521,7 +522,7 @@ export class Masmorras {
       if (!plano) continue;
       // o lugar guardado pela semente (LUGARES), ou um lugar próprio do plano (lugarNoMapa: a Forja Antiga
       // ficou na caverna de lava do Vulcânico, pela arte do Lâmina)
-      const lugar = plano.lugarNoMapa || LUGARES.filter((l) => l.tipo === 'masmorra' && l.bioma === cfg.bioma)[cfg.lugar - 1];
+      const lugar = (!G && plano.lugarNoMapa) || LUGARES.filter((l) => l.tipo === 'masmorra' && l.bioma === cfg.bioma)[cfg.lugar - 1];
       if (!lugar) continue;
       // a porta olha para o centro do mapa (de onde o jogador vem), ou para onde o plano disser
       const ang = lugar.ang ?? Math.atan2(-lugar.x, -lugar.z);

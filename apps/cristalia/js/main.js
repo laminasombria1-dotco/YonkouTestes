@@ -31,6 +31,7 @@ import {
   DURACAO_EFEITO_DISPARO, NIVEL_MAXIMO, missaoDe, contarNaMissao, requisitosEvolucaoRara, fazerEvolucaoRara, ehFormaFinal,
 } from './dados.js';
 import { chaveNome, problemaNome, ErroNuvem, criarConta, entrar, renovar, Nuvem, senhaDoGM, SENHA_MIN } from './nuvem.js';
+import { G } from './mapa/grande.js'; // modo de teste ?mundo=grande (null no jogo normal)
 
 // Cada conta tem o seu jogo salvo no aparelho: cristalia-save-v1:<id da conta>
 // (o jogo salvo antigo, de antes das contas, fica em 'cristalia-save-v1' e vai para a 1ª conta que entrar)
@@ -38,7 +39,9 @@ import { chaveNome, problemaNome, ErroNuvem, criarConta, entrar, renovar, Nuvem,
 // (No PC, uma janela estreita não é bloqueada.)
 const EM_PE = window.matchMedia('(orientation: portrait) and (pointer: coarse)');
 
-const CHAVE_SAVE = 'cristalia-save-v1';
+// Mundo grande (?mundo=grande, modo de teste): o jogo salvo fica numa chave separada e NUNCA vai para a nuvem
+// (o seu jogo salvo de verdade, no aparelho e na nuvem, não é tocado)
+const CHAVE_SAVE = G ? 'cristalia-save-grande-v1' : 'cristalia-save-v1';
 const CHAVE_CONTAS = 'cristalia-contas';   // contas que já entraram neste aparelho (para entrar com 1 toque)
 const CHAVE_MIGRADO = 'cristalia-save-migrado';
 // Temporada do jogo salvo. A temporada 2 (evolução nova) começou do zero para todos:
@@ -1269,7 +1272,7 @@ class Jogo {
     const voltaram = protegerColecao(this.estado);
     if (voltaram.length) { this.aviso(`Recuperados para a reserva: ${voltaram.join(', ')}.`); this.atualizarHudMundo?.(); }
     gravarTexto(this.chaveSave(), JSON.stringify({ v: 3, temporada: TEMPORADA, t: Date.now(), estado: this.estado, pos: this.mundo.masmorras.posSalvar() || { x: this.mundo.pos.x, z: this.mundo.pos.z }, hora: this.mundo.hora, semente: SEMENTE, mapa: VERSAO_MAPA }));
-    if (this.conta.nuvem) this.nuvemPendente = true;
+    if (this.conta.nuvem && !G) this.nuvemPendente = true; // (mundo grande: nada vai para a nuvem)
   }
 
   // ---------- contas ----------
@@ -1415,6 +1418,7 @@ class Jogo {
     const conta = { id: sessao.uid, nome, tipo: 'nuvem', nuvem };
     const chave = `${CHAVE_SAVE}:${conta.id}`;
     let estadoNuvem = 'ok';
+    if (G) { await this.entrarConta(conta, 'offline'); return; } // mundo grande: não lê nem grava a nuvem (o save de teste é separado)
     try {
       const daNuvem = nova ? null : await nuvem.ler();
       if (daNuvem?.nome) conta.nome = daNuvem.nome; // o nome do jeito que foi criado (com acento e maiúsculas)
@@ -1487,7 +1491,7 @@ class Jogo {
   // Manda o jogo salvo para a nuvem. agora = sem esperar os 30 s; fechando = o app pode fechar logo depois
   async enviarNuvem(agora = false, fechando = false) {
     const c = this.conta;
-    if (!c?.nuvem || !this.nuvemPendente) return;
+    if (G || !c?.nuvem || !this.nuvemPendente) return; // (mundo grande: nunca manda para a nuvem)
     if (!agora && this.envioT < ENVIO_NUVEM) return;
     if (this.enviando && !fechando) return;
     const txt = lerTexto(this.chaveSave());

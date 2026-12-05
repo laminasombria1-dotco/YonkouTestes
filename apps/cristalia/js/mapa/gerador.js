@@ -9,6 +9,7 @@
 // A mesma semente sempre dá o mesmo resultado.
 // =============================================================
 import { CONFIG_MAPA as C } from './config.js';
+import { G } from './grande.js'; // mundo grande (só com ?mundo=grande): o mapa do Blender manda no relevo e nos biomas
 
 // Semente: a do config, ou ?semente=123 na URL (para testes do GM)
 function lerSemente() {
@@ -20,7 +21,7 @@ function lerSemente() {
 }
 export const SEMENTE = lerSemente();
 export const SEMENTE_PADRAO = C.semente;
-export const RAIO_MUNDO = C.raioMundo;
+export const RAIO_MUNDO = G ? G.raioMundo : C.raioMundo;
 export const NIVEL_AGUA = C.agua.nivel;
 export const FUNDO_BLOQUEIO = -1.25; // mais fundo que isso: não dá para andar (lago fundo, lava)
 
@@ -67,9 +68,10 @@ const S = SEMENTE;
 // Mundo novo: o Reino no meio e os 5 biomas em fatias em volta, numa ORDEM FIXA
 // (config.js). A semente decide o relevo, os rios, as ilhas e os lugares, não a ordem.
 const B = C.biomas;
-export const RAIO_REINO = C.raioReino;
+export const RAIO_REINO = G ? G.raioReino : C.raioReino;
 export const ANEL_TRANQUILO = C.anelTranquilo;
-export const VERSAO_MAPA = C.versaoMapa;
+// (o mundo grande tem versão própria: os lugares guardados no aparelho não se misturam com os do mapa normal)
+export const VERSAO_MAPA = G ? 1000 + C.versaoMapa : C.versaoMapa;
 const N_BIOMAS = B.lista.length;
 // Centros dos biomas: no meio de cada fatia
 export const BIOMAS = [];
@@ -92,6 +94,7 @@ function torcer(x, z, amp) {
 }
 // Quanto cada bioma "vale" num ponto (soma 1). Perto das bordas, dois valem um pouco cada.
 export function pesosEm(x, z) {
+  if (G) return G.pesos(x, z, PESOS, IDS); // mundo grande: o bioma vem do mapa do Blender
   // perto do Reino as bordas ficam mais retas (cada portão cai no meio do seu bioma); longe, onduladas
   torcer(x, z, B.torcao * Math.min(1, Math.max(0.12, (Math.hypot(x, z) - RAIO_REINO) / 170)));
   let dmin = Infinity;
@@ -137,6 +140,7 @@ export const ANG_REINO = ESTRADAS.find((e) => e.bioma === 'agua').ang;
 const RES_ESTRADA = { ao: 0, lat: 0, dentro: false, dir: ESTRADA.dir };
 export function naEstradaReal(x, z) {
   let melhor = null;
+  if (G) { RES_ESTRADA.dentro = false; RES_ESTRADA.lat = 999; return RES_ESTRADA; } // mundo grande: a Estrada Real do Reino pequeno não existe
   for (const e of ESTRADAS) {
     const ao = x * e.dir.x + z * e.dir.z;
     if (ao < 0) continue;
@@ -184,7 +188,7 @@ export const LUGARES = [];
 let LUGARES_AGUA = [];
 export const POIS = [];
 const rngPoi = aleatorio(S ^ 0x2545f491);
-for (const b of BIOMAS) {
+for (const b of (G ? [] : BIOMAS)) { // (mundo grande: sem os pontos de interesse do mapa pequeno)
   if (b.id === 'fogo') POIS.push({ tipo: 'vulcao', x: b.x, z: b.z, r: 9, ang: 0 });
   const tipo = b.id === 'terra' ? 'arco' : b.id === 'raio' ? 'cristalGelo' : null;
   if (!tipo) continue;
@@ -216,7 +220,9 @@ for (const b of BIOMAS) {
       return;
     }
   };
-  for (const b of BIOMAS) {
+  // mundo grande: as vilas são as do Blender (só visual) e as masmorras ficam nos lugares do Blender
+  if (G) LUGARES.push(...G.masmorras);
+  else for (const b of BIOMAS) {
     acha(b, 'vila', 190, 240, 0.22, 0.42, 30);
     const corredor = b.id === 'fogo' || b.id === 'planta'; // já tem a masmorra de hoje (no meio da borda)
     if (!corredor) acha(b, 'masmorra', 300, 345, -0.5, -0.28, 12);
@@ -240,7 +246,7 @@ export const LAGOS = [];
     { bioma: 'raio', tipo: 'gelo', r: [7, 10], d: [170, 330] },
   ];
   const evitar = [LAGOA, ...PONTOS_FLORESTA.clareiras, PONTOS_FLORESTA.ruina, ...POIS, ...LUGARES];
-  for (const p of pedidos) {
+  for (const p of (G ? [] : pedidos)) { // (mundo grande: os lagos já vêm desenhados no relevo do Blender)
     for (let t = 0; t < 400; t++) {
       const a = rngL() * Math.PI * 2, d = p.d[0] + rngL() * (p.d[1] - p.d[0]), r = p.r[0] + rngL() * (p.r[1] - p.r[0]);
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
@@ -254,7 +260,7 @@ export const LAGOS = [];
       break;
     }
   }
-  LAGOS.push(LAGOA);
+  if (!G) LAGOS.push(LAGOA);
 }
 // O lago mais perto (até "margem" metros da borda)
 export function lagoEm(x, z, margem = 0, tipo = null) {
@@ -342,6 +348,7 @@ export const VILAS = LUGARES.filter((l) => l.tipo === 'vila');
 const EMENDA_VILA = 12;
 for (const v of VILAS) v.h = null; // altura do chão da vila (calculada na 1ª vez)
 export function alturaBase(x, z) {
+  if (G) return G.altura(x, z); // mundo grande: a altura vem do mapa do Blender
   let h = alturaSemVila(x, z);
   for (const v of VILAS) {
     const d = Math.hypot(x - v.x, z - v.z);

@@ -16,6 +16,7 @@ import { GELO, FLORESTA, ARQ, naTrilhaGelo } from '../biomas/lugares.js';
 import { reservadoDeserto } from '../biomas/deserto.js';
 import { reservadoVulcao } from '../biomas/vulcao.js';
 import { FORJA_ANTIGA } from '../masmorras/forja-antiga.js';
+import { G } from '../mapa/grande.js'; // modo de teste ?mundo=grande (null no jogo normal)
 
 export const POR_BIOMA = 6;         // lugares possíveis em cada bioma
 const PASSO = 8;                     // a busca anda de 8 em 8 metros
@@ -99,4 +100,5 @@ function carregar() {
   try { localStorage.setItem(CHAVE, JSON.stringify(r)); } catch { /* tudo bem */ }
   return r;
 }
-export const LUGARES_DUNGEON = carregar();
+// Mundo grande (?mundo=grande): os 6 lugares de cada bioma vêm do Blender (mapa.json), sem busca
+export const LUGARES_DUNGEON = G ? G.dungeons : carregar();

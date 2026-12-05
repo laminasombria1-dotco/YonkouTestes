@@ -1,0 +1,2088 @@
+{
+ "nome": "Mundo do Cristalia (38,2 km²)",
+ "versao": 1,
+ "unidade": "metro",
+ "eixos": "Y para cima; norte = -Z; leste = +X; ângulos como no config.js: atan2(z, x) em graus, -90 = norte",
+ "lado": 6180.0,
+ "celula": 8.0,
+ "grade": 772,
+ "grades": {
+  "como_ler": "Float32/Uint8, N x N, linha a linha. linha = z (de norte para sul), coluna = x (de oeste para leste). Centro da célula: x = -lado/2 + (coluna + 0.5) * celula ; z = -lado/2 + (linha + 0.5) * celula",
+  "alturas.bin": "Float32, altura do chão em metros (abaixo de 0 é fundo de água)",
+  "bioma.bin": {
+   "1": "Reino",
+   "2": "Gelo (raio)",
+   "3": "Vulcânico (fogo)",
+   "4": "Floresta (planta)",
+   "5": "Arquipélago (água)",
+   "6": "Deserto (terra)"
+  },
+  "cores.bin": "Uint8 x 3 (R, G, B em sRGB 0..255) por ponto: a cor do chão no Blender, com a lava em laranja",
+  "superficie.bin": {
+   "0": "terra",
+   "1": "mar",
+   "2": "lago",
+   "3": "lago congelado",
+   "4": "lago ácido",
+   "5": "oásis",
+   "6": "pântano",
+   "7": "rio",
+   "8": "lava",
+   "9": "estrada"
+  }
+ },
+ "nivel_agua": 0.0,
+ "reino": {
+  "centro": [
+   0.0,
+   15.0,
+   0.0
+  ],
+  "raio_muralha": 230,
+  "altura_plato": 15.0,
+  "portoes": [
+   {
+    "bioma": "gelo",
+    "elemento": "raio",
+    "angulo": -126.0,
+    "posicao": [
+     -135.19,
+     15.0,
+     -186.07
+    ]
+   },
+   {
+    "bioma": "vulcao",
+    "elemento": "fogo",
+    "angulo": -54.0,
+    "posicao": [
+     135.19,
+     15.0,
+     -186.07
+    ]
+   },
+   {
+    "bioma": "floresta",
+    "elemento": "planta",
+    "angulo": 18.0,
+    "posicao": [
+     218.74,
+     15.0,
+     71.07
+    ]
+   },
+   {
+    "bioma": "arquipelago",
+    "elemento": "agua",
+    "angulo": 90.0,
+    "posicao": [
+     0.0,
+     15.0,
+     230.0
+    ]
+   },
+   {
+    "bioma": "deserto",
+    "elemento": "terra",
+    "angulo": 162.0,
+    "posicao": [
+     -218.74,
+     15.0,
+     71.07
+    ]
+   }
+  ],
+  "fonte_cura": [
+   0.0,
+   18.6,
+   40.0
+  ]
+ },
+ "biomas": [
+  {
+   "id": "gelo",
+   "nome": "Gelo",
+   "elemento": "raio",
+   "angulo": -126.0,
+   "codigo": 2
+  },
+  {
+   "id": "vulcao",
+   "nome": "Vulcanico",
+   "elemento": "fogo",
+   "angulo": -54.0,
+   "codigo": 3
+  },
+  {
+   "id": "floresta",
+   "nome": "Floresta",
+   "elemento": "planta",
+   "angulo": 18.0,
+   "codigo": 4
+  },
+  {
+   "id": "arquipelago",
+   "nome": "Arquipelago",
+   "elemento": "agua",
+   "angulo": 90.0,
+   "codigo": 5
+  },
+  {
+   "id": "deserto",
+   "nome": "Deserto",
+   "elemento": "terra",
+   "angulo": 162.0,
+   "codigo": 6
+  }
+ ],
+ "vilas": [
+  {
+   "nome": "Vila_da_Neve",
+   "bioma": "gelo",
+   "elemento": "raio",
+   "centro": [
+    -675.95,
+    28.07,
+    -930.37
+   ],
+   "raio": 30
+  },
+  {
+   "nome": "Vila_das_Cinzas",
+   "bioma": "vulcao",
+   "elemento": "fogo",
+   "centro": [
+    755.31,
+    36.04,
+    -729.39
+   ],
+   "raio": 30
+  },
+  {
+   "nome": "Vila_das_Folhas",
+   "bioma": "floresta",
+   "elemento": "planta",
+   "centro": [
+    988.67,
+    42.99,
+    482.21
+   ],
+   "raio": 30
+  },
+  {
+   "nome": "Vila_das_Mares",
+   "bioma": "arquipelago",
+   "elemento": "agua",
+   "centro": [
+    80.22,
+    17.87,
+    1147.2
+   ],
+   "raio": 30
+  },
+  {
+   "nome": "Vila_da_Areia",
+   "bioma": "deserto",
+   "elemento": "terra",
+   "centro": [
+    -1066.26,
+    27.55,
+    430.8
+   ],
+   "raio": 30
+  }
+ ],
+ "masmorras": [
+  {
+   "id": "gruta_trovao",
+   "nome": "Gruta do Trovão",
+   "bioma": "gelo",
+   "entrada": [
+    -1403.71,
+    113.17,
+    -1796.66
+   ]
+  },
+  {
+   "id": "torre_nevasca",
+   "nome": "Torre da Nevasca",
+   "bioma": "gelo",
+   "entrada": [
+    -380.38,
+    26.15,
+    -1326.54
+   ]
+  },
+  {
+   "id": "mina",
+   "nome": "Mina Abandonada",
+   "bioma": "deserto",
+   "entrada": [
+    -1260.0,
+    24.7,
+    0.0
+   ]
+  },
+  {
+   "id": "tumba",
+   "nome": "Tumba das Areias",
+   "bioma": "deserto",
+   "entrada": [
+    -2130.42,
+    15.83,
+    1230.0
+   ]
+  },
+  {
+   "id": "pantano_sombrio",
+   "nome": "Pântano Sombrio",
+   "bioma": "floresta",
+   "entrada": [
+    1731.26,
+    16.48,
+    1452.7
+   ]
+  },
+  {
+   "id": "forja_antiga",
+   "nome": "Forja Antiga",
+   "bioma": "vulcao",
+   "entrada": [
+    295.23,
+    34.16,
+    -1388.97
+   ]
+  },
+  {
+   "id": "templo_submerso",
+   "nome": "Templo Submerso",
+   "bioma": "arquipelago",
+   "entrada": [
+    -206.97,
+    0.0,
+    1969.15
+   ]
+  },
+  {
+   "id": "gruta_mares",
+   "nome": "Gruta das Marés",
+   "bioma": "arquipelago",
+   "entrada": [
+    368.13,
+    15.52,
+    2087.79
+   ]
+  }
+ ],
+ "dungeons": [
+  {
+   "bioma": "gelo",
+   "elemento": "raio",
+   "posicao": [
+    -426.39,
+    50.17,
+    -1033.72
+   ]
+  },
+  {
+   "bioma": "gelo",
+   "elemento": "raio",
+   "posicao": [
+    -1548.73,
+    64.08,
+    -832.43
+   ]
+  },
+  {
+   "bioma": "gelo",
+   "elemento": "raio",
+   "posicao": [
+    -863.93,
+    27.42,
+    -590.39
+   ]
+  },
+  {
+   "bioma": "gelo",
+   "elemento": "raio",
+   "posicao": [
+    -981.49,
+    64.19,
+    -1664.69
+   ]
+  },
+  {
+   "bioma": "gelo",
+   "elemento": "raio",
+   "posicao": [
+    -967.73,
+    41.28,
+    -967.01
+   ]
+  },
+  {
+   "bioma": "gelo",
+   "elemento": "raio",
+   "posicao": [
+    -223.22,
+    31.27,
+    -852.18
+   ]
+  },
+  {
+   "bioma": "vulcao",
+   "elemento": "fogo",
+   "posicao": [
+    946.14,
+    42.53,
+    -569.32
+   ]
+  },
+  {
+   "bioma": "vulcao",
+   "elemento": "fogo",
+   "posicao": [
+    432.19,
+    29.67,
+    -870.85
+   ]
+  },
+  {
+   "bioma": "vulcao",
+   "elemento": "fogo",
+   "posicao": [
+    1846.16,
+    50.31,
+    -1123.79
+   ]
+  },
+  {
+   "bioma": "vulcao",
+   "elemento": "fogo",
+   "posicao": [
+    848.98,
+    57.8,
+    -962.15
+   ]
+  },
+  {
+   "bioma": "vulcao",
+   "elemento": "fogo",
+   "posicao": [
+    336.89,
+    38.98,
+    -1112.72
+   ]
+  },
+  {
+   "bioma": "vulcao",
+   "elemento": "fogo",
+   "posicao": [
+    343.26,
+    34.77,
+    -1856.34
+   ]
+  },
+  {
+   "bioma": "floresta",
+   "elemento": "planta",
+   "posicao": [
+    1688.25,
+    38.34,
+    488.32
+   ]
+  },
+  {
+   "bioma": "floresta",
+   "elemento": "planta",
+   "posicao": [
+    1398.13,
+    28.6,
+    856.43
+   ]
+  },
+  {
+   "bioma": "floresta",
+   "elemento": "planta",
+   "posicao": [
+    1168.94,
+    28.24,
+    997.74
+   ]
+  },
+  {
+   "bioma": "floresta",
+   "elemento": "planta",
+   "posicao": [
+    860.66,
+    40.88,
+    187.37
+   ]
+  },
+  {
+   "bioma": "floresta",
+   "elemento": "planta",
+   "posicao": [
+    1236.66,
+    33.44,
+    659.64
+   ]
+  },
+  {
+   "bioma": "floresta",
+   "elemento": "planta",
+   "posicao": [
+    1554.49,
+    14.89,
+    1362.1
+   ]
+  },
+  {
+   "bioma": "arquipelago",
+   "elemento": "agua",
+   "posicao": [
+    244.0,
+    2.76,
+    1451.99
+   ]
+  },
+  {
+   "bioma": "arquipelago",
+   "elemento": "agua",
+   "posicao": [
+    592.73,
+    16.35,
+    2251.35
+   ]
+  },
+  {
+   "bioma": "arquipelago",
+   "elemento": "agua",
+   "posicao": [
+    389.93,
+    17.65,
+    1047.99
+   ]
+  },
+  {
+   "bioma": "arquipelago",
+   "elemento": "agua",
+   "posicao": [
+    32.03,
+    2.88,
+    1726.02
+   ]
+  },
+  {
+   "bioma": "arquipelago",
+   "elemento": "agua",
+   "posicao": [
+    632.61,
+    32.76,
+    1610.19
+   ]
+  },
+  {
+   "bioma": "arquipelago",
+   "elemento": "agua",
+   "posicao": [
+    237.13,
+    23.23,
+    833.44
+   ]
+  },
+  {
+   "bioma": "deserto",
+   "elemento": "terra",
+   "posicao": [
+    -1655.64,
+    26.27,
+    160.8
+   ]
+  },
+  {
+   "bioma": "deserto",
+   "elemento": "terra",
+   "posicao": [
+    -1090.46,
+    30.49,
+    810.94
+   ]
+  },
+  {
+   "bioma": "deserto",
+   "elemento": "terra",
+   "posicao": [
+    -1916.1,
+    24.45,
+    150.47
+   ]
+  },
+  {
+   "bioma": "deserto",
+   "elemento": "terra",
+   "posicao": [
+    -866.41,
+    16.14,
+    338.84
+   ]
+  },
+  {
+   "bioma": "deserto",
+   "elemento": "terra",
+   "posicao": [
+    -1121.56,
+    24.34,
+    211.14
+   ]
+  },
+  {
+   "bioma": "deserto",
+   "elemento": "terra",
+   "posicao": [
+    -851.58,
+    76.51,
+    702.48
+   ]
+  }
+ ],
+ "lugares": [
+  {
+   "id": "acampamento",
+   "nome": "Acampamento",
+   "bioma": "gelo",
+   "posicao": [
+    -798.1,
+    60.93,
+    -1501.01
+   ]
+  },
+  {
+   "id": "lago_gelo",
+   "nome": "Lago Congelado",
+   "bioma": "gelo",
+   "posicao": [
+    -1456.56,
+    0.0,
+    -1311.5
+   ]
+  },
+  {
+   "id": "arco_runico",
+   "nome": "Arco Rúnico",
+   "bioma": "gelo",
+   "posicao": [
+    -794.17,
+    93.44,
+    -1965.63
+   ]
+  },
+  {
+   "id": "termal",
+   "nome": "Fonte Termal",
+   "bioma": "gelo",
+   "posicao": [
+    -1142.62,
+    67.82,
+    -892.71
+   ]
+  },
+  {
+   "id": "monte_vael",
+   "nome": "Monte Vael",
+   "bioma": "vulcao",
+   "posicao": [
+    940.0,
+    356.98,
+    -1628.13
+   ]
+  },
+  {
+   "id": "forja",
+   "nome": "Forja Primordial",
+   "bioma": "vulcao",
+   "posicao": [
+    498.23,
+    80.3,
+    -1233.15
+   ]
+  },
+  {
+   "id": "vitriol",
+   "nome": "Bacia do Vitriol",
+   "bioma": "vulcao",
+   "posicao": [
+    1262.07,
+    1.79,
+    -916.94
+   ]
+  },
+  {
+   "id": "cinzas",
+   "nome": "Campos de Cinzas",
+   "bioma": "vulcao",
+   "posicao": [
+    1723.6,
+    50.56,
+    -1446.27
+   ]
+  },
+  {
+   "id": "cemiterio",
+   "nome": "Cemitério",
+   "bioma": "vulcao",
+   "posicao": [
+    1931.66,
+    48.39,
+    -1302.92
+   ]
+  },
+  {
+   "id": "catedral",
+   "nome": "Catedral das Cortinas / Observatório Submerso",
+   "bioma": "floresta",
+   "posicao": [
+    1723.41,
+    47.25,
+    303.88
+   ]
+  },
+  {
+   "id": "pantano",
+   "nome": "Pântano das Lanternas Azuis",
+   "bioma": "floresta",
+   "posicao": [
+    1823.3,
+    0.0,
+    1139.33
+   ]
+  },
+  {
+   "id": "lago_mata1",
+   "nome": "Lago da Mata",
+   "bioma": "floresta",
+   "posicao": [
+    1479.1,
+    0.0,
+    51.65
+   ]
+  },
+  {
+   "id": "lago_mata2",
+   "nome": "Lago da Mata 2",
+   "bioma": "floresta",
+   "posicao": [
+    1931.02,
+    0.0,
+    -271.39
+   ]
+  },
+  {
+   "id": "enseada",
+   "nome": "Enseada dos Bangalôs",
+   "bioma": "arquipelago",
+   "posicao": [
+    -377.4,
+    0.0,
+    1513.66
+   ]
+  },
+  {
+   "id": "ilha_cachoeira",
+   "nome": "Ilha da Cachoeira",
+   "bioma": "arquipelago",
+   "posicao": [
+    464.49,
+    153.32,
+    1862.97
+   ]
+  },
+  {
+   "id": "arco_mar",
+   "nome": "Arco do Mar",
+   "bioma": "arquipelago",
+   "posicao": [
+    -331.23,
+    0.0,
+    2356.84
+   ]
+  },
+  {
+   "id": "farol",
+   "nome": "Farol",
+   "bioma": "arquipelago",
+   "posicao": [
+    875.57,
+    8.83,
+    2405.61
+   ]
+  },
+  {
+   "id": "torre_vigia",
+   "nome": "Torre de Vigia",
+   "bioma": "arquipelago",
+   "posicao": [
+    485.67,
+    34.29,
+    1334.36
+   ]
+  },
+  {
+   "id": "mangue",
+   "nome": "Manguezal",
+   "bioma": "arquipelago",
+   "posicao": [
+    807.49,
+    37.29,
+    1518.67
+   ]
+  },
+  {
+   "id": "naufragio",
+   "nome": "Naufrágio",
+   "bioma": "arquipelago",
+   "posicao": [
+    -882.62,
+    0.0,
+    1982.39
+   ]
+  },
+  {
+   "id": "atol",
+   "nome": "Atol",
+   "bioma": "arquipelago",
+   "posicao": [
+    97.02,
+    0.0,
+    2778.31
+   ]
+  },
+  {
+   "id": "templo_solar",
+   "nome": "Templo Solar",
+   "bioma": "deserto",
+   "posicao": [
+    -1653.37,
+    29.77,
+    474.1
+   ]
+  },
+  {
+   "id": "piramide",
+   "nome": "Grande Pirâmide",
+   "bioma": "deserto",
+   "posicao": [
+    -2191.68,
+    15.94,
+    628.45
+   ]
+  },
+  {
+   "id": "piramide_esc",
+   "nome": "Pirâmide em Degraus",
+   "bioma": "deserto",
+   "posicao": [
+    -2228.64,
+    29.36,
+    77.83
+   ]
+  },
+  {
+   "id": "piramide_peq",
+   "nome": "Pirâmide Pequena",
+   "bioma": "deserto",
+   "posicao": [
+    -2057.27,
+    22.81,
+    1093.87
+   ]
+  },
+  {
+   "id": "oasis",
+   "nome": "Oásis do Lótus",
+   "bioma": "deserto",
+   "posicao": [
+    -1195.03,
+    0.0,
+    1002.75
+   ]
+  },
+  {
+   "id": "caravana",
+   "nome": "Caravana Soterrada",
+   "bioma": "deserto",
+   "posicao": [
+    -1995.13,
+    27.6,
+    -139.51
+   ]
+  },
+  {
+   "id": "costelas",
+   "nome": "Costelas do Gigante",
+   "bioma": "deserto",
+   "posicao": [
+    -2127.18,
+    11.52,
+    -375.08
+   ]
+  }
+ ],
+ "estradas": {
+  "anel_reino": [
+   [
+    150.0,
+    -0.0
+   ],
+   [
+    149.18,
+    -15.68
+   ],
+   [
+    146.72,
+    -31.19
+   ],
+   [
+    142.66,
+    -46.35
+   ],
+   [
+    137.03,
+    -61.01
+   ],
+   [
+    129.9,
+    -75.0
+   ],
+   [
+    121.35,
+    -88.17
+   ],
+   [
+    111.47,
+    -100.37
+   ],
+   [
+    100.37,
+    -111.47
+   ],
+   [
+    88.17,
+    -121.35
+   ],
+   [
+    75.0,
+    -129.9
+   ],
+   [
+    61.01,
+    -137.03
+   ],
+   [
+    46.35,
+    -142.66
+   ],
+   [
+    31.19,
+    -146.72
+   ],
+   [
+    15.68,
+    -149.18
+   ],
+   [
+    0.0,
+    -150.0
+   ],
+   [
+    -15.68,
+    -149.18
+   ],
+   [
+    -31.19,
+    -146.72
+   ],
+   [
+    -46.35,
+    -142.66
+   ],
+   [
+    -61.01,
+    -137.03
+   ],
+   [
+    -75.0,
+    -129.9
+   ],
+   [
+    -88.17,
+    -121.35
+   ],
+   [
+    -100.37,
+    -111.47
+   ],
+   [
+    -111.47,
+    -100.37
+   ],
+   [
+    -121.35,
+    -88.17
+   ],
+   [
+    -129.9,
+    -75.0
+   ],
+   [
+    -137.03,
+    -61.01
+   ],
+   [
+    -142.66,
+    -46.35
+   ],
+   [
+    -146.72,
+    -31.19
+   ],
+   [
+    -149.18,
+    -15.68
+   ],
+   [
+    -150.0,
+    -0.0
+   ],
+   [
+    -149.18,
+    15.68
+   ],
+   [
+    -146.72,
+    31.19
+   ],
+   [
+    -142.66,
+    46.35
+   ],
+   [
+    -137.03,
+    61.01
+   ],
+   [
+    -129.9,
+    75.0
+   ],
+   [
+    -121.35,
+    88.17
+   ],
+   [
+    -111.47,
+    100.37
+   ],
+   [
+    -100.37,
+    111.47
+   ],
+   [
+    -88.17,
+    121.35
+   ],
+   [
+    -75.0,
+    129.9
+   ],
+   [
+    -61.01,
+    137.03
+   ],
+   [
+    -46.35,
+    142.66
+   ],
+   [
+    -31.19,
+    146.72
+   ],
+   [
+    -15.68,
+    149.18
+   ],
+   [
+    -0.0,
+    150.0
+   ],
+   [
+    15.68,
+    149.18
+   ],
+   [
+    31.19,
+    146.72
+   ],
+   [
+    46.35,
+    142.66
+   ],
+   [
+    61.01,
+    137.03
+   ],
+   [
+    75.0,
+    129.9
+   ],
+   [
+    88.17,
+    121.35
+   ],
+   [
+    100.37,
+    111.47
+   ],
+   [
+    111.47,
+    100.37
+   ],
+   [
+    121.35,
+    88.17
+   ],
+   [
+    129.9,
+    75.0
+   ],
+   [
+    137.03,
+    61.01
+   ],
+   [
+    142.66,
+    46.35
+   ],
+   [
+    146.72,
+    31.19
+   ],
+   [
+    149.18,
+    15.68
+   ],
+   [
+    150.0,
+    0.0
+   ]
+  ],
+  "estrada_real": {
+   "gelo": [
+    [
+     -88.17,
+     -121.35
+    ],
+    [
+     -146.95,
+     -202.25
+    ],
+    [
+     -411.45,
+     -566.31
+    ],
+    [
+     -675.95,
+     -930.37
+    ],
+    [
+     -768.38,
+     -1229.67
+    ],
+    [
+     -798.1,
+     -1501.01
+    ],
+    [
+     -772.8,
+     -1735.74
+    ],
+    [
+     -794.17,
+     -1965.63
+    ]
+   ],
+   "vulcao": [
+    [
+     88.17,
+     -121.35
+    ],
+    [
+     146.95,
+     -202.25
+    ],
+    [
+     430.96,
+     -551.61
+    ],
+    [
+     625.19,
+     -647.41
+    ],
+    [
+     755.31,
+     -729.39
+    ],
+    [
+     635.9,
+     -1017.66
+    ],
+    [
+     498.23,
+     -1233.15
+    ]
+   ],
+   "floresta": [
+    [
+     142.66,
+     46.35
+    ],
+    [
+     237.76,
+     77.25
+    ],
+    [
+     657.78,
+     239.41
+    ],
+    [
+     988.67,
+     482.21
+    ],
+    [
+     1345.77,
+     385.89
+    ],
+    [
+     1723.41,
+     303.88
+    ]
+   ],
+   "arquipelago": [
+    [
+     0.0,
+     150.0
+    ],
+    [
+     0.0,
+     250.0
+    ],
+    [
+     24.43,
+     699.57
+    ],
+    [
+     80.22,
+     1147.2
+    ]
+   ],
+   "deserto": [
+    [
+     -142.66,
+     46.35
+    ],
+    [
+     -237.76,
+     77.25
+    ],
+    [
+     -661.86,
+     227.9
+    ],
+    [
+     -892.71,
+     324.92
+    ],
+    [
+     -1066.26,
+     430.8
+    ],
+    [
+     -1338.83,
+     409.32
+    ],
+    [
+     -1538.02,
+     441.02
+    ],
+    [
+     -1653.37,
+     474.1
+    ]
+   ]
+  },
+  "ramais": {
+   "gelo": [
+    [
+     [
+      -726.95,
+      -1077.75
+     ],
+     [
+      -380.38,
+      -1326.54
+     ]
+    ],
+    [
+     [
+      -798.1,
+      -1501.01
+     ],
+     [
+      -1142.62,
+      -892.71
+     ]
+    ]
+   ],
+   "vulcao": [
+    [
+     [
+      635.9,
+      -1017.66
+     ],
+     [
+      972.52,
+      -1007.08
+     ],
+     [
+      1262.07,
+      -916.94
+     ]
+    ]
+   ],
+   "floresta": [
+    [
+     [
+      1345.77,
+      385.89
+     ],
+     [
+      1617.83,
+      789.07
+     ],
+     [
+      1823.3,
+      1139.33
+     ]
+    ]
+   ],
+   "arquipelago": [
+    [
+     [
+      80.22,
+      1147.2
+     ],
+     [
+      -192.06,
+      1366.57
+     ],
+     [
+      -377.4,
+      1513.66
+     ]
+    ],
+    [
+     [
+      80.22,
+      1147.2
+     ],
+     [
+      485.67,
+      1334.36
+     ]
+    ]
+   ],
+   "deserto": [
+    [
+     [
+      -1749.5,
+      501.66
+     ],
+     [
+      -2191.68,
+      628.45
+     ]
+    ],
+    [
+     [
+      -1338.83,
+      409.32
+     ],
+     [
+      -1195.03,
+      1002.75
+     ]
+    ],
+    [
+     [
+      -1066.26,
+      430.8
+     ],
+     [
+      -1260.0,
+      0.0
+     ]
+    ]
+   ]
+  }
+ },
+ "lagos": [
+  {
+   "centro": [
+    -1456.6,
+    -1311.5
+   ],
+   "raio": 165,
+   "tipo": "congelado"
+  },
+  {
+   "centro": [
+    -1195.0,
+    1002.7
+   ],
+   "raio": 85,
+   "tipo": "oasis"
+  },
+  {
+   "centro": [
+    1479.1,
+    51.7
+   ],
+   "raio": 95,
+   "tipo": "lago"
+  },
+  {
+   "centro": [
+    1931.0,
+    -271.4
+   ],
+   "raio": 75,
+   "tipo": "lago"
+  },
+  {
+   "centro": [
+    1202.1,
+    -936.9
+   ],
+   "raio": 45,
+   "tipo": "acido"
+  },
+  {
+   "centro": [
+    1312.1,
+    -876.9
+   ],
+   "raio": 55,
+   "tipo": "acido"
+  },
+  {
+   "centro": [
+    1272.1,
+    -996.9
+   ],
+   "raio": 35,
+   "tipo": "acido"
+  },
+  {
+   "centro": [
+    1894.0,
+    1337.2
+   ],
+   "raio": 24.3,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1820.2,
+    1125.7
+   ],
+   "raio": 21.7,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1813.4,
+    1132.9
+   ],
+   "raio": 15.0,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1992.9,
+    1140.7
+   ],
+   "raio": 18.7,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1591.0,
+    1038.3
+   ],
+   "raio": 32.0,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1880.0,
+    1224.1
+   ],
+   "raio": 23.9,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1816.2,
+    1153.5
+   ],
+   "raio": 25.1,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1792.8,
+    912.7
+   ],
+   "raio": 15.3,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1725.5,
+    1343.3
+   ],
+   "raio": 18.5,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    2002.5,
+    1278.3
+   ],
+   "raio": 14.4,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1823.2,
+    1139.6
+   ],
+   "raio": 24.1,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1774.6,
+    1118.8
+   ],
+   "raio": 20.5,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1851.6,
+    1216.6
+   ],
+   "raio": 17.0,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1786.0,
+    1249.8
+   ],
+   "raio": 30.0,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1830.9,
+    1056.5
+   ],
+   "raio": 30.0,
+   "tipo": "pantano"
+  },
+  {
+   "centro": [
+    1691.8,
+    1145.0
+   ],
+   "raio": 18.7,
+   "tipo": "pantano"
+  }
+ ],
+ "rios_de_lava": [
+  [
+   [
+    940.0,
+    -1628.13
+   ],
+   [
+    745.23,
+    -1527.95
+   ],
+   [
+    610.1,
+    -1370.32
+   ],
+   [
+    518.23,
+    -1303.15
+   ]
+  ],
+  [
+   [
+    940.0,
+    -1628.13
+   ],
+   [
+    942.5,
+    -1932.41
+   ],
+   [
+    837.95,
+    -2302.25
+   ],
+   [
+    1098.19,
+    -2466.57
+   ]
+  ],
+  [
+   [
+    940.0,
+    -1628.13
+   ],
+   [
+    1272.72,
+    -1516.77
+   ],
+   [
+    1458.78,
+    -1510.61
+   ]
+  ]
+ ],
+ "objetos": {
+  "arquivo": "objetos.bin",
+  "formato": "Float32, 8 números por objeto: x, y, z, rotacaoY (radianos), escalaX, escalaY, escalaZ, variacao. O modelo é modelos/pecas/pecas.glb, nó \"<tipo>_<variacao com 2 dígitos>\" (ex.: Carvalho_Veu_01); longe da câmera dá para usar a versão leve \"<tipo>_L_<variacao>\" quando existir.",
+  "tipos": [
+   {
+    "tipo": "Amendoeira",
+    "bioma": "arquipelago",
+    "inicio": 0,
+    "quantidade": 1503,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Bambu",
+    "bioma": "arquipelago",
+    "inicio": 1503,
+    "quantidade": 145,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Bananeira",
+    "bioma": "arquipelago",
+    "inicio": 1648,
+    "quantidade": 308,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Coqueiro",
+    "bioma": "arquipelago",
+    "inicio": 1956,
+    "quantidade": 895,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Flores",
+    "bioma": "arquipelago",
+    "inicio": 2851,
+    "quantidade": 2183,
+    "variacoes": 4
+   },
+   {
+    "tipo": "Hibisco",
+    "bioma": "arquipelago",
+    "inicio": 5034,
+    "quantidade": 712,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Mangue",
+    "bioma": "arquipelago",
+    "inicio": 5746,
+    "quantidade": 1,
+    "variacoes": 1
+   },
+   {
+    "tipo": "Rocha_Praia",
+    "bioma": "arquipelago",
+    "inicio": 5747,
+    "quantidade": 6,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Tufo",
+    "bioma": "arquipelago",
+    "inicio": 5753,
+    "quantidade": 12695,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Acacia",
+    "bioma": "deserto",
+    "inicio": 18448,
+    "quantidade": 320,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Anfora",
+    "bioma": "deserto",
+    "inicio": 18768,
+    "quantidade": 148,
+    "variacoes": 1
+   },
+   {
+    "tipo": "Arenito",
+    "bioma": "deserto",
+    "inicio": 18916,
+    "quantidade": 860,
+    "variacoes": 4
+   },
+   {
+    "tipo": "Coluna_Caida",
+    "bioma": "deserto",
+    "inicio": 19776,
+    "quantidade": 93,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Tamareira",
+    "bioma": "deserto",
+    "inicio": 19869,
+    "quantidade": 301,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Tufo_Seco",
+    "bioma": "deserto",
+    "inicio": 20170,
+    "quantidade": 1776,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Carvalho_Veu",
+    "bioma": "floresta",
+    "inicio": 21946,
+    "quantidade": 4230,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Cogumelo_Ciano",
+    "bioma": "floresta",
+    "inicio": 26176,
+    "quantidade": 805,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Flores",
+    "bioma": "floresta",
+    "inicio": 26981,
+    "quantidade": 4169,
+    "variacoes": 4
+   },
+   {
+    "tipo": "Folhosa",
+    "bioma": "floresta",
+    "inicio": 31150,
+    "quantidade": 1499,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Freixo_Oco",
+    "bioma": "floresta",
+    "inicio": 32649,
+    "quantidade": 1514,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Fungo_Tambor",
+    "bioma": "floresta",
+    "inicio": 34163,
+    "quantidade": 205,
+    "variacoes": 1
+   },
+   {
+    "tipo": "Pedra_Musgo",
+    "bioma": "floresta",
+    "inicio": 34368,
+    "quantidade": 433,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Pinheiro",
+    "bioma": "floresta",
+    "inicio": 34801,
+    "quantidade": 1226,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Salgueiro",
+    "bioma": "floresta",
+    "inicio": 36027,
+    "quantidade": 2464,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Samambaia",
+    "bioma": "floresta",
+    "inicio": 38491,
+    "quantidade": 4659,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Tronco_Caido",
+    "bioma": "floresta",
+    "inicio": 43150,
+    "quantidade": 129,
+    "variacoes": 1
+   },
+   {
+    "tipo": "Tufo",
+    "bioma": "floresta",
+    "inicio": 43279,
+    "quantidade": 24318,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Arbusto_Neve",
+    "bioma": "gelo",
+    "inicio": 67597,
+    "quantidade": 1096,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Cristal_Gelo",
+    "bioma": "gelo",
+    "inicio": 68693,
+    "quantidade": 310,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Gelo",
+    "bioma": "gelo",
+    "inicio": 69003,
+    "quantidade": 59,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Pinheiro_Neve",
+    "bioma": "gelo",
+    "inicio": 69062,
+    "quantidade": 13121,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Rocha_Neve",
+    "bioma": "gelo",
+    "inicio": 82183,
+    "quantidade": 556,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Arbusto",
+    "bioma": "reino",
+    "inicio": 82739,
+    "quantidade": 188,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Flores",
+    "bioma": "reino",
+    "inicio": 82927,
+    "quantidade": 5264,
+    "variacoes": 4
+   },
+   {
+    "tipo": "Folhosa",
+    "bioma": "reino",
+    "inicio": 88191,
+    "quantidade": 572,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Tufo",
+    "bioma": "reino",
+    "inicio": 88763,
+    "quantidade": 30782,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Arvore_Brasa",
+    "bioma": "vulcao",
+    "inicio": 119545,
+    "quantidade": 3295,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Arvore_Morta",
+    "bioma": "vulcao",
+    "inicio": 122840,
+    "quantidade": 920,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Colunas_Basalto",
+    "bioma": "vulcao",
+    "inicio": 123760,
+    "quantidade": 877,
+    "variacoes": 3
+   },
+   {
+    "tipo": "Enxofre",
+    "bioma": "vulcao",
+    "inicio": 124637,
+    "quantidade": 16,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Fungo_Crisol",
+    "bioma": "vulcao",
+    "inicio": 124653,
+    "quantidade": 250,
+    "variacoes": 1
+   },
+   {
+    "tipo": "Ignita",
+    "bioma": "vulcao",
+    "inicio": 124903,
+    "quantidade": 296,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Obsidiana",
+    "bioma": "vulcao",
+    "inicio": 125199,
+    "quantidade": 794,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Petrificado",
+    "bioma": "vulcao",
+    "inicio": 125993,
+    "quantidade": 66,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Rocha_Cinza",
+    "bioma": "vulcao",
+    "inicio": 126059,
+    "quantidade": 193,
+    "variacoes": 2
+   },
+   {
+    "tipo": "Rocha_Vulcao",
+    "bioma": "vulcao",
+    "inicio": 126252,
+    "quantidade": 1642,
+    "variacoes": 3
+   }
+  ],
+  "total": 127894
+ },
+ "arquivos": {
+  "terreno": {
+   "blocos": 6,
+   "tamanho_bloco_m": 1032.0,
+   "nome": "terreno_<coluna 0..5, oeste->leste>_<linha 0..5, norte->sul>.glb",
+   "leve": "terreno_longe.glb (1 vértice a cada 32 m)",
+   "agua": "agua.glb (água em y = 0 + oceano até o horizonte)",
+   "lava": "atributo _lava (0..1) nos vértices do chão: use para o brilho da lava"
+  },
+  "construcoes": {
+   "reino": "construcoes_reino.glb",
+   "gelo": "construcoes_gelo.glb",
+   "vulcao": "construcoes_vulcao.glb",
+   "floresta": "construcoes_floresta.glb",
+   "arquipelago": "construcoes_arquipelago.glb",
+   "deserto": "construcoes_deserto.glb"
+  },
+  "pecas": "pecas.glb",
+  "triangulos_por_peca": {
+   "Carvalho_Veu_00": 1530,
+   "Carvalho_Veu_01": 1554,
+   "Carvalho_Veu_02": 1518,
+   "Carvalho_Veu_L_00": 140,
+   "Carvalho_Veu_L_01": 140,
+   "Carvalho_Veu_L_02": 140,
+   "Freixo_Oco_00": 564,
+   "Freixo_Oco_01": 576,
+   "Freixo_Oco_L_00": 70,
+   "Freixo_Oco_L_01": 70,
+   "Salgueiro_00": 378,
+   "Salgueiro_01": 378,
+   "Salgueiro_L_00": 70,
+   "Salgueiro_L_01": 70,
+   "Folhosa_00": 1264,
+   "Folhosa_01": 1264,
+   "Folhosa_02": 1288,
+   "Folhosa_L_00": 120,
+   "Folhosa_L_01": 120,
+   "Folhosa_L_02": 120,
+   "Pinheiro_00": 456,
+   "Pinheiro_01": 456,
+   "Pinheiro_L_00": 92,
+   "Pinheiro_L_01": 92,
+   "Pinheiro_Neve_00": 456,
+   "Pinheiro_Neve_01": 456,
+   "Pinheiro_Neve_02": 456,
+   "Pinheiro_Neve_L_00": 92,
+   "Pinheiro_Neve_L_01": 92,
+   "Pinheiro_Neve_L_02": 92,
+   "Arvore_Brasa_00": 680,
+   "Arvore_Brasa_01": 680,
+   "Arvore_Brasa_02": 456,
+   "Arvore_Brasa_L_00": 256,
+   "Arvore_Brasa_L_01": 256,
+   "Arvore_Brasa_L_02": 176,
+   "Arvore_Morta_00": 497,
+   "Arvore_Morta_01": 602,
+   "Acacia_00": 404,
+   "Acacia_01": 404,
+   "Acacia_L_00": 110,
+   "Acacia_L_01": 110,
+   "Coqueiro_00": 458,
+   "Coqueiro_01": 458,
+   "Coqueiro_02": 458,
+   "Tamareira_00": 398,
+   "Tamareira_01": 398,
+   "Amendoeira_00": 264,
+   "Amendoeira_01": 264,
+   "Amendoeira_L_00": 84,
+   "Amendoeira_L_01": 84,
+   "Mangue_00": 304,
+   "Samambaia_00": 168,
+   "Samambaia_01": 216,
+   "Cogumelo_Ciano_00": 300,
+   "Cogumelo_Ciano_01": 150,
+   "Cogumelos_00": 300,
+   "Fungo_Tambor_00": 100,
+   "Tronco_Caido_00": 96,
+   "Pedra_Musgo_00": 80,
+   "Pedra_Musgo_01": 80,
+   "Pedra_Musgo_02": 80,
+   "Rocha_Neve_00": 80,
+   "Rocha_Neve_01": 80,
+   "Rocha_Neve_02": 80,
+   "Gelo_00": 80,
+   "Gelo_01": 80,
+   "Gelo_02": 80,
+   "Cristal_Gelo_00": 72,
+   "Cristal_Gelo_01": 90,
+   "Arbusto_Neve_00": 304,
+   "Arbusto_Neve_01": 228,
+   "Colunas_Basalto_00": 92,
+   "Colunas_Basalto_01": 120,
+   "Colunas_Basalto_02": 108,
+   "Obsidiana_00": 60,
+   "Obsidiana_01": 75,
+   "Rocha_Vulcao_00": 80,
+   "Rocha_Vulcao_01": 80,
+   "Rocha_Vulcao_02": 80,
+   "Ignita_00": 80,
+   "Ignita_01": 80,
+   "Petrificado_00": 38,
+   "Petrificado_01": 38,
+   "Enxofre_00": 90,
+   "Enxofre_01": 72,
+   "Fungo_Crisol_00": 80,
+   "Arenito_00": 80,
+   "Arenito_01": 80,
+   "Arenito_02": 80,
+   "Arenito_03": 80,
+   "Coluna_Caida_00": 58,
+   "Coluna_Caida_01": 58,
+   "Anfora_00": 192,
+   "Tufo_Seco_00": 30,
+   "Tufo_Seco_01": 30,
+   "Hibisco_00": 704,
+   "Hibisco_01": 528,
+   "Bananeira_00": 208,
+   "Bananeira_01": 208,
+   "Bambu_00": 294,
+   "Bambu_01": 294,
+   "Tufo_00": 39,
+   "Tufo_01": 39,
+   "Tufo_02": 30,
+   "Flores_00": 80,
+   "Flores_01": 80,
+   "Flores_02": 80,
+   "Flores_03": 80,
+   "Arbusto_00": 304,
+   "Arbusto_01": 304,
+   "Rocha_Praia_00": 80,
+   "Rocha_Praia_01": 80,
+   "Rocha_Cinza_00": 80,
+   "Rocha_Cinza_01": 80
+  },
+  "tamanhos_mb": {
+   "modelos/terreno/terreno_0_5.glb": 0.81,
+   "modelos/terreno/terreno_0_4.glb": 0.81,
+   "modelos/terreno/terreno_0_3.glb": 0.81,
+   "modelos/terreno/terreno_0_2.glb": 0.81,
+   "modelos/terreno/terreno_0_1.glb": 0.81,
+   "modelos/terreno/terreno_0_0.glb": 0.79,
+   "modelos/terreno/terreno_1_5.glb": 0.81,
+   "modelos/terreno/terreno_1_4.glb": 0.81,
+   "modelos/terreno/terreno_1_3.glb": 0.81,
+   "modelos/terreno/terreno_1_2.glb": 0.81,
+   "modelos/terreno/terreno_1_1.glb": 0.81,
+   "modelos/terreno/terreno_1_0.glb": 0.79,
+   "modelos/terreno/terreno_2_5.glb": 0.81,
+   "modelos/terreno/terreno_2_4.glb": 0.81,
+   "modelos/terreno/terreno_2_3.glb": 0.81,
+   "modelos/terreno/terreno_2_2.glb": 0.81,
+   "modelos/terreno/terreno_2_1.glb": 0.81,
+   "modelos/terreno/terreno_2_0.glb": 0.79,
+   "modelos/terreno/terreno_3_5.glb": 0.81,
+   "modelos/terreno/terreno_3_4.glb": 0.81,
+   "modelos/terreno/terreno_3_3.glb": 0.81,
+   "modelos/terreno/terreno_3_2.glb": 0.81,
+   "modelos/terreno/terreno_3_1.glb": 0.81,
+   "modelos/terreno/terreno_3_0.glb": 0.79,
+   "modelos/terreno/terreno_4_5.glb": 0.81,
+   "modelos/terreno/terreno_4_4.glb": 0.81,
+   "modelos/terreno/terreno_4_3.glb": 0.81,
+   "modelos/terreno/terreno_4_2.glb": 0.81,
+   "modelos/terreno/terreno_4_1.glb": 0.81,
+   "modelos/terreno/terreno_4_0.glb": 0.79,
+   "modelos/terreno/terreno_5_5.glb": 0.79,
+   "modelos/terreno/terreno_5_4.glb": 0.79,
+   "modelos/terreno/terreno_5_3.glb": 0.79,
+   "modelos/terreno/terreno_5_2.glb": 0.79,
+   "modelos/terreno/terreno_5_1.glb": 0.79,
+   "modelos/terreno/terreno_5_0.glb": 0.77,
+   "modelos/terreno/terreno_longe.glb": 1.64,
+   "modelos/terreno/agua.glb": 8.33,
+   "modelos/construcoes/construcoes_reino.glb": 3.48,
+   "modelos/construcoes/construcoes_gelo.glb": 0.67,
+   "modelos/construcoes/construcoes_vulcao.glb": 1.38,
+   "modelos/construcoes/construcoes_floresta.glb": 0.92,
+   "modelos/construcoes/construcoes_arquipelago.glb": 1.1,
+   "modelos/construcoes/construcoes_deserto.glb": 1.03,
+   "modelos/pecas/pecas.glb": 1.51,
+   "previa/mundo_completo.glb": 56.91
+  }
+ }
+}
