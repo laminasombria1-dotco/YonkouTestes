@@ -835,6 +835,29 @@ Mais motivos para andar pelos biomas, **sem mexer no mapa, nas vilas, nas dungeo
 - **GM (aba Mundo):** ir ao monumento ou ao baú de cada bioma e zerar a exploração.
 - **Regras para mexer:** ponto novo vai em `MODELO` e nas peças (`pecas.js`); mudou a regra de onde ficam? Suba a `VERSAO_LUGARES` no `lugares.js` (para o cache do aparelho). **Nunca** use o `rng` do mapa nem ponha nada em `POIS`. Nenhum bicho: só os monstros que já existem.
 
+## Plano 6: Medidor de desempenho
+
+Um quadradinho **discreto, embaixo e no meio da tela**, que mostra se o jogo está rodando leve ou pesado **no aparelho onde ele está aberto**. Ele **só mede**: não muda gráficos, mapa, regras, nem o jogo salvo (código em `js/medidor.js`, ligado ao laço `quadro()` do `main.js`).
+
+- **Menu de pausa → "Medidor"** troca entre **Compacto** (padrão), **Detalhado** e **Desligado** (guardado no aparelho em `cristalia-medidor`). Desligado, o custo é uma comparação por quadro (~0,04 µs). Ligado, ~0,3 µs por quadro (lista fixa, nada é criado) e a tela do medidor só se atualiza **2 vezes por segundo**. Não recebe toque (`pointer-events: none`) e só aparece no mapa, na batalha, na evolução e na coleção (não no login nem na criação do personagem).
+- **Compacto:** `● 58 FPS  Liso`. A bolinha e o número têm semáforo: **verde** = liso (55 FPS ou mais), **amarelo** = médio (40 a 55, ou 2 ou mais engasgos nos últimos 2 s), **vermelho** = pesado (abaixo de 40).
+- **Detalhado** (painel de 2 colunas, mais alto = mais lento no gráfico):
+  | Linha | O que é |
+  |---|---|
+  | Gráfico | tempo de cada quadro nos últimos 24 s (barra mais alta = quadro mais lento; a linha branca é o limite de 30 FPS) |
+  | Quadro | tempo médio por quadro e o pior, nos últimos 2 s |
+  | Processador | tempo que o **JavaScript do jogo** gasta por quadro e a % do quadro. O desenho da placa de vídeo termina depois e **não entra** nessa conta (o navegador não mede a placa de vídeo de forma confiável) |
+  | Desenhos / Triângulos / Texturas | do próprio Three.js (`renderer.info`), do último quadro |
+  | Qualidade | o perfil (Fraco, Médio, Forte) e a resolução em pixels |
+  | Engasgos | quadros com mais de 50 ms nos últimos 2 s |
+  | Memória JS | só aparece no Chrome e no Chromium (`performance.memory`) |
+  | Sessão / 1% piores | desde que o medidor foi ligado, **só no mapa e na batalha**: média de FPS, os 1% quadros mais lentos e a % de quadros abaixo de 30 FPS |
+  | Dica | uma indicação do limite provável (processador ou placa de vídeo/tela) e, se não estiver em Fraco, a sugestão de trocar a qualidade. **É um palpite, não uma certeza** |
+- **Copiar relatório** (item que só aparece com o medidor ligado): copia um texto com a média, os 1% piores, o pior quadro, desenhos e triângulos (média e máximo), a qualidade e dados do aparelho (núcleos, memória aproximada, tela e nome da placa de vídeo que o navegador informa). Sem nome, e-mail nem conta. Sai no formato para colar numa conversa.
+- **Importante:** o jogo **só pode ser considerado validado no celular se o relatório vier do celular**. No navegador de teste do computador (ex.: Chromium com renderização por software) os números só servem para comparar, e o relatório avisa isso.
+- **Não faz parte:** áudio e modelos do Blender ficam para depois (decisão do Lâmina para esta etapa). Nenhuma regra do jogo, nem de Reino, vilas, dungeons e masmorras, mudou.
+- **Para mexer:** limites e cores no começo do `medidor.js` (`LIMITE_LISO`, `LIMITE_OK`, `LENTO_MS`, `ENGASGO_MS`); modos em `MODOS_MEDIDOR`; o gancho é `medidor.inicio()` no começo e `medidor.fim()` no fim do `quadro()`.
+
 ## Mapa procedural
 
 O mapa é **gerado por uma semente** (seed): um número que decide tudo (onde fica cada bioma, o relevo, os rios, os lagos, as árvores). A mesma semente sempre dá o mesmo mapa. **Todos os jogadores usam a mesma semente**: o mundo é um só para todos. O código fica em `js/mapa/`.
@@ -1348,6 +1371,7 @@ Um golpe forte contra o alvo dá **1,5×** de dano; um golpe fraco, **0,6×**.
 | `js/exploracao/textos.js` | Fase 5: nomes, frases e inscrições dos monumentos e as frases de descoberta |
 | `js/exploracao/exploracao.js` | Fase 5: os monumentos, os baús (abrir uma vez, prêmio), o registro e o pulso |
 | `js/diario.js` | Fase 5: o painel "Diário" do menu de pausa |
+| `js/medidor.js` | Plano 6: o medidor de desempenho (FPS, tempo por quadro, desenhos, triângulos e relatório), no menu de pausa |
 | `js/som.js` | Fase 4: o som ambiente de cada bioma, gerado por código (Web Audio), com volume no menu de pausa |
 | `js/dungeons/dungeons.js` | As dungeons (passo 5): as entradas no mapa, o cristal flutuante, descobrir, entrar, os grupos, o portão do Rei, o Rei, o reset de 2 horas e o jogo salvo (`estado.dungeons`) |
 | `js/dungeons/lista.js` | Os números das dungeons (vagas, reset, prêmio) e as variações de cada bioma |

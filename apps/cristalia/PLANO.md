@@ -398,3 +398,9 @@ Uma tela nova de criar o personagem, depois de "Novo jogo" e antes de escolher o
   e os passos do 3D também) e a Fruta Ardente dá **+10% de velocidade** (Florinferno +15%, mantendo os 5% a mais). O dano continua igual.
 - [x] **Feito:** `brotobrasa.js` (números), `brotobrasa-batalha.js` (`comerFruta`, `chuvaDeFrutas`, frutas no lugar das flores),
       `batalha.js` (bônus no dano e na velocidade, IA), `modelos/ardentroco.glb` e `ARQUIVOS.ardentroco` no `modelos3d.js`.
+
+## Plano 6: Medidor de Desempenho (o antigo "Fase 6 do mundo e experiência", renomeado a pedido do Lâmina)
+Decisão: esta etapa é **só** o medidor de desempenho. **Sem áudio e sem modelos do Blender por enquanto** (o áudio será feito depois, com calma).
+Nome "Plano 6" para não se confundir com a "Fase 6 — Formas novas dos raros" acima.
+- [x] **Medidor** (`js/medidor.js`, menu de pausa → "Medidor": Compacto, Detalhado ou Desligado): FPS com semáforo, tempo por quadro, tempo do processador, desenhos, triângulos, texturas, qualidade, memória (Chrome), sessão e "1% piores", gráfico de 24 s e "Copiar relatório". Só mede. Detalhes no README, seção "Plano 6: Medidor de Desempenho".
+- [ ] Falta: rodar no celular de verdade (Helio G95) e mandar o relatório. Só depois disso se decide qualquer ajuste de desempenho.

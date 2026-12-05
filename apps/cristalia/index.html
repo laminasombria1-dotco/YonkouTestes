@@ -395,6 +395,23 @@
   #tela-evolucao h2 { margin: 0; font-family: var(--f-titulo); font-weight: 600; font-size: 1.6rem; text-wrap: balance; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
   #tela-evolucao button { pointer-events: auto; }
 
+  /* ---------- Medidor de desempenho (js/medidor.js): discreto, embaixo e no meio, sem pegar toque ---------- */
+  #medidor { position: absolute; bottom: max(6px, env(safe-area-inset-bottom, 0px)); left: 50%; translate: -50% 0; z-index: 15; pointer-events: none; user-select: none; -webkit-user-select: none;
+    padding: 3px 9px; border-radius: 10px; background: rgba(12, 22, 42, 0.66); font-size: 0.66rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--creme-suave); white-space: nowrap; }
+  #medidor[hidden] { display: none; }
+  #medidor .med-topo { display: flex; align-items: center; justify-content: center; gap: 5px; }
+  #medidor .med-luz { width: 8px; height: 8px; border-radius: 50%; background: #888; flex: none; }
+  #medidor .med-fps { font-size: 0.8rem; color: var(--creme); min-width: 2ch; text-align: right; }
+  #medidor .med-rotulo { margin-left: 4px; font-weight: 800; color: var(--creme); }
+  #medidor .med-det { display: none; }
+  #medidor[data-modo="detalhado"] { width: 380px; max-width: 46vw; }
+  #medidor[data-modo="detalhado"] .med-det { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; margin-top: 3px; padding-top: 3px; border-top: 1px solid rgba(255, 255, 255, 0.15); }
+  #medidor .med-det > div { display: flex; justify-content: space-between; gap: 8px; }
+  #medidor .med-det span { color: var(--creme-suave); } #medidor .med-det b { color: var(--creme); font-weight: 800; }
+  #medidor .med-grafico { grid-column: 1 / -1; display: block; width: 100%; height: 22px; }
+  #medidor .med-legenda { grid-column: 1 / -1; margin-bottom: 3px; font-size: 0.54rem; opacity: 0.7; white-space: normal; }
+  #medidor .med-dica { grid-column: 1 / -1; margin: 3px 0 0; white-space: normal; font-size: 0.62rem; color: var(--creme-suave); }
+
   /* ---------- HUD do mundo ---------- */
   .hud { position: absolute; inset: 0; pointer-events: none; }
   .hud button { pointer-events: auto; }
@@ -714,6 +731,7 @@
   <div id="palco"></div>
   <div id="numeros"></div>
   <div id="rotulo" hidden></div>
+  <div id="medidor" hidden aria-hidden="true"></div>
 
   <!-- Login: aparece toda vez que o jogo abre. Conta na nuvem (Firebase) com nome e senha; a conta GM fica só no aparelho -->
   <section id="tela-login" class="tela" hidden>
@@ -826,6 +844,8 @@
       <button class="menu-item principal" data-menu="continuar" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span><span class="txt"><b>Continuar jogando</b></span></button>
       <button class="menu-item" data-menu="qualidade" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 3-4 6 6M3 21h18"/></svg></span><span class="txt"><b>Qualidade: <span id="menu-qualidade">Médio</span></b><small>Toque para trocar. Fraco = mais leve</small></span></button>
       <button class="menu-item" data-menu="som" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/></svg></span><span class="txt"><b>Som ambiente: <span id="menu-som">Médio</span></b><small>Toque para trocar. Desligado = sem som</small></span></button>
+      <button class="menu-item" data-menu="medidor" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 18a9 9 0 0118 0M12 18l4-6M6 18h.01M18 18h.01"/></svg></span><span class="txt"><b>Medidor: <span id="menu-medidor">Compacto</span></b><small>Mostra se o jogo está leve ou pesado</small></span></button>
+      <button class="menu-item" id="menu-medidor-copiar" data-menu="medidor-copiar" type="button" hidden><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 9h10v11H9zM5 15V4h10"/></svg></span><span class="txt"><b>Copiar relatório</b><small>Números do medidor para enviar</small></span></button>
       <button class="menu-item" data-menu="diario" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11M9 8h6"/></svg></span><span class="txt"><b>Diário</b><small>Vilas, locais e descobertas</small></span></button>
       <button class="menu-item so-pc" data-menu="teclas" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg></span><span class="txt"><b>Teclas do PC</b><small>Troque as teclas de cada ação</small></span></button>
       <button class="menu-item" data-menu="inicio" type="button"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg></span><span class="txt"><b>Voltar ao início</b><small>O progresso é salvo</small></span></button>

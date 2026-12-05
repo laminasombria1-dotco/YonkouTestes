@@ -22,6 +22,7 @@ import { Ovo } from './ovo.js';
 import { SomAmbiente } from './som.js';
 import { TelaTeclas } from './tela-teclas.js';
 import { Diario } from './diario.js';
+import { Medidor } from './medidor.js';
 import {
   ESPECIES, ELEMENTOS, GOLPES, ORDEM_ELEMENTOS, RAROS, NOMES_ESTAGIO, NIVEIS_EVOLUCAO, NIVEIS_EVOLUCAO_RARO, ORDEM_LINHAS_RARAS, NIVEIS_EVOLUCAO_LENDARIO, NOMES_ESTAGIO_LENDARIO,
   criarMonstro, statsDe, vidaMaxAntiga, VERSAO_ATRIBUTOS, papelDe, xpParaProximo, xpDaVitoria, CURA_AO_SUBIR, verificarEvolucao, formasDaLinha, fracoContra,
@@ -179,6 +180,8 @@ class Jogo {
     this.som = new SomAmbiente();
     this.telaTeclas = new TelaTeclas();
     this.diario = new Diario(this);
+    this.medidor = new Medidor(this); // Plano 6: medidor de desempenho (só mede)
+    this.atualizarBotaoMedidor();
     for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => this.som.destravar(), true);
     this.atualizarBotaoSom();
     this.quadro();
@@ -301,6 +304,8 @@ class Jogo {
       else if (acao === 'qualidade') this.trocarQualidade();
       else if (acao === 'som') { this.som.trocarVolume(); this.atualizarBotaoSom(); }
       else if (acao === 'teclas') this.telaTeclas.abrir();
+      else if (acao === 'medidor') { this.medidor.trocarModo(); }
+      else if (acao === 'medidor-copiar') this.copiarRelatorioMedidor();
       else if (acao === 'diario') this.diario.abrir();
       else if (acao === 'sair') this.sairDoJogo();
       else if (acao === 'voltar-saida') $('#tela-saida').hidden = true;
@@ -398,6 +403,15 @@ class Jogo {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALIDADES[q].pixel));
     this.medir();
     this.atualizarBotaoQualidade();
+  }
+  atualizarBotaoMedidor() {
+    const el = $('#menu-medidor');
+    if (el && this.medidor) el.textContent = this.medidor.nomeModo;
+    const c = $('#menu-medidor-copiar');
+    if (c && this.medidor) c.hidden = !this.medidor.ligado;
+  }
+  async copiarRelatorioMedidor() {
+    this.aviso(await this.medidor.copiar() ? 'Relatório copiado. Cole numa conversa para me mandar.' : 'Não consegui copiar o relatório neste aparelho.');
   }
   atualizarBotaoSom() {
     const el = $('#menu-som');
@@ -1516,6 +1530,7 @@ class Jogo {
   // ---------- laço principal ----------
   quadro() {
     requestAnimationFrame(() => this.quadro());
+    this.medidor?.inicio();
     // celular em pé: mostra "Vire o celular" e o tempo do jogo para (dt = 0) até virar
     const emPe = EM_PE.matches;
     if (emPe !== this.emPe) {
@@ -1583,6 +1598,7 @@ class Jogo {
     this.atualizarNumeros(camera, dt);
     this.gm?.quadro(dt);
     this.ctrl.fimDoQuadro();
+    this.medidor?.fim();
   }
 }
 
